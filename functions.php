@@ -11743,14 +11743,18 @@ function botCodeExists($input, $list)
     return false;
 }
 
-/** نسخه 2.6.20: دکمه «واریز حداقل مبلغ» زیر پیام مبلغ دلخواه */
+/** نسخه 2.6.20: دکمه پرداخت حداقل مبلغ زیر پیام مبلغ دلخواه */
 function botMinDepositKeyboard($min)
 {
     global $textbotlang;
     $min = intval($min);
     $rows = [];
     if ($min > 0) {
-        $rows[] = [['text' => '💰 واریز حداقل مبلغ (' . number_format($min) . ' تومان)', 'callback_data' => 'dep_min_go']];
+        $minLabel = strtr(number_format($min), [
+            '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+            '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹', ',' => '٬',
+        ]);
+        $rows[] = [['text' => '💰 پرداخت حداقل مبلغ · ' . $minLabel . ' تومان', 'callback_data' => 'dep_min_go']];
     }
     $rows[] = [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت', 'callback_data' => 'backuser']];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);

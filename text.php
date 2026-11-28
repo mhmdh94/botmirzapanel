@@ -351,7 +351,7 @@ $textbotlang['users']['support']['GetMessageOfUser'] = "📥 <b>پیام پشت�
 %s";
 
 
-$textbotlang['users']['Balance']['priceinput'] = "💸 <b>مبلغ دلخواه</b>\n\n✅ حداقل %s و حداکثر %s تومان\n\nدکمه «💰 واریز حداقل مبلغ» را بزنید، یا مبلغ بیشتر را به تومان تایپ کنید:";
+$textbotlang['users']['Balance']['priceinput'] = "💸 <b>مبلغ دلخواه</b>\n\n✅ حداقل %s و حداکثر %s تومان\n\nبرای شارژ سریع، دکمهٔ «💰 پرداخت حداقل مبلغ» را بزنید؛ یا مبلغ دیگری را به تومان وارد کنید:";
 $textbotlang['users']['Balance']['errorprice'] = "❌ <b>مبلغ نامعتبر</b>
 
 مبلغ را فقط به‌صورت عدد بفرستید (مثلاً 200000).";
