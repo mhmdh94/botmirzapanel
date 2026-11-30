@@ -3898,7 +3898,8 @@ function buildAdminShopSectionText()
         . "🎟 کد تخفیف: <b>" . number_format($dsc_act) . "</b> فعال از <b>" . number_format($dsc_all) . "</b>\n"
         . "🎁 کد هدیه: <b>" . number_format($gift) . "</b>\n"
         . "🔑 اکانت تست: <b>" . ($ut_on ? '✅ روشن' : '❌ خاموش') . "</b>\n"
-        . botFeaturedProductLine() . "\n"
+        . botFeaturedProductLine()
+        . (function_exists('botBestSellerLine') ? botBestSellerLine() : '') . "\n"
         . "یک بخش را انتخاب کنید:";
 }
 
@@ -9840,6 +9841,16 @@ function botFeaturedProductLine()
         return "⭐ محصول پیشنهادی: ⚠️ محصول حذف شده\n";
     }
     return "⭐ محصول پیشنهادی: <b>" . htmlspecialchars(strval($p['name_product'] ?? ''), ENT_QUOTES, 'UTF-8') . "</b>\n";
+}
+
+/** نسخه 2.6.75: خط پرفروشترین ۳۰ روز اخیر در صفحه فروشگاه (زیر محصول پیشنهادی) */
+function botBestSellerLine()
+{
+    $n = function_exists('botBestSellerName') ? botBestSellerName() : '';
+    if ($n === '') {
+        return "🔥 پرفروشترین (۳۰ روز اخیر): —\n";
+    }
+    return "🔥 پرفروشترین (۳۰ روز اخیر): <b>" . htmlspecialchars($n, ENT_QUOTES, 'UTF-8') . "</b>\n";
 }
 
 /** نسخه 2.5.4: پیام خوش‌آمد سه‌قدمی (کاربر جدید؛ با یا بدون لینک دعوت) */
