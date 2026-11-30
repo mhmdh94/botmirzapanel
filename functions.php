@@ -10648,6 +10648,23 @@ function ensureResellerPlanTables()
             error_log("ensureResellerPlanTables order {$col}: " . $e->getMessage());
         }
     }
+
+    // نسخه 2.6.77: ستونهای قدیمی/زائدی که ممکن است روی نصبهای قبلی بدون دیفالت مانده باشند
+    // (مثلاً admin_username از نسخههای خیلی قدیمی) باعث خطای INSERT میشوند؛ دیفالت امن میدهیم.
+    $__legacy_cols = [
+        'admin_username' => "VARCHAR(191) NOT NULL DEFAULT ''",
+        'panel_id' => "INT NOT NULL DEFAULT 0",
+    ];
+    foreach ($__legacy_cols as $col => $def) {
+        try {
+            $chk2 = $pdo->query("SHOW COLUMNS FROM reseller_volume_order LIKE " . $pdo->quote($col));
+            if ($chk2 && $chk2->rowCount() > 0) {
+                $pdo->exec("ALTER TABLE reseller_volume_order MODIFY `{$col}` {$def}");
+            }
+        } catch (Throwable $e) {
+            error_log("ensureResellerPlanTables legacy {$col}: " . $e->getMessage());
+        }
+    }
 }
 
 /** درج امن پلن حجم ریسلر — سازگار با هر اسکیمای موجود جدول */
