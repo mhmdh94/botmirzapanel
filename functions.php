@@ -1866,7 +1866,7 @@ function DirectPayment($order_id)
                 $__sent_cfg = function_exists('telegramOk') ? telegramOk($r) : (is_array($r) && !empty($r['ok']));
             }
             if ($__sent_cfg && isset($keyboard)) {
-                sendmessage($uid_buyer, "\u{200B}", $keyboard, 'HTML', true);
+                sendmessage($uid_buyer, $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $keyboard, 'HTML');
             }
         } else {
             if (($marzban_list_get['configManual'] ?? '') == "onconfig" && !empty($configqr)) {
@@ -2345,12 +2345,12 @@ function DirectPayment($order_id)
         }
         if ($__rcpt_edited) {
             if ($__menu_bal) {
-                sendmessage($Payment_report['id_user'], "\u{200B}", $__menu_bal, 'HTML', true);
+                sendmessage($Payment_report['id_user'], $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $__menu_bal, 'HTML');
             }
         } elseif ($__kb_after) {
             sendmessage($Payment_report['id_user'], $textpay, $__kb_after, 'HTML');
             if ($__menu_bal) {
-                sendmessage($Payment_report['id_user'], "\u{200B}", $__menu_bal, 'HTML', true);
+                sendmessage($Payment_report['id_user'], $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $__menu_bal, 'HTML');
             }
         } else {
             sendmessage($Payment_report['id_user'], $textpay, $__menu_bal, 'HTML');

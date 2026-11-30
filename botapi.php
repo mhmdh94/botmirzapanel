@@ -628,7 +628,7 @@ function notifyAdmins($method, $payload, $admins = null)
     return ['ok' => $ok, 'fail' => $fail, 'results' => $results, 'msgs' => $msgs];
 }
 
-function sendmessage($chat_id, $text, $keyboard, $parse_mode, $silent = false)
+function sendmessage($chat_id, $text, $keyboard, $parse_mode)
 {
     return telegramRetry('sendmessage', [
         'chat_id' => $chat_id,
@@ -636,7 +636,6 @@ function sendmessage($chat_id, $text, $keyboard, $parse_mode, $silent = false)
         'disable_web_page_preview' => true,
         'reply_markup' => $keyboard,
         'parse_mode' => $parse_mode,
-        'disable_notification' => (bool) $silent,
     ], 3);
 }
 function forwardMessage($chat_id, $message_id, $chat_id_user)
