@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.71";
+$version = "2.6.72";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1420,7 +1420,6 @@ if ($user['step'] == "getusernameinfo") {
         ]
     ]);
     sendmessage($from_id, $textbotlang['users']['status']['info'], $keyboardinfo, 'html');
-    sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), $keyboard, 'html');
     step('home', $from_id);
 }
 #-----------product list header (noop) — نسخه 2.6.33: قبل از هندلر product_ تا خطای «سرویس پیدا نشد» ندهد------------#
@@ -3163,11 +3162,9 @@ if ($user['step'] == "createusertest" || preg_match('/locationtests_(.*)/', $dat
             sendDocument($from_id, $urldocs, $textbotlang['users']['buy']['configwg']);
             unlink($urlimage);
         }
-        sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), $__menu_after_test, 'HTML');
         unlink($urlimage);
     } else {
         sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
-        sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), $__menu_after_test, 'HTML');
     }
     step('home', $from_id);
     step('home', $from_id);
@@ -4158,7 +4155,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     if ($marzban_list_get['type'] == "mikrotik") {
         sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
         if (function_exists('botFinishBuyInvoiceMsg')) { botFinishBuyInvoiceMsg($from_id, $__inv_mid ?? 0, $info_product['name_product'] ?? '', $__buy_deducted ?? 0, true); }
-        sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
     } else {
         if ($marzban_list_get['sublink'] == "onsublink") {
             $urlimage = "$from_id$randomString.png";
@@ -4203,7 +4199,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                 @unlink($urldocs);
             }
             if (function_exists('botFinishBuyInvoiceMsg')) { botFinishBuyInvoiceMsg($from_id, $__inv_mid ?? 0, $info_product['name_product'] ?? '', $__buy_deducted ?? 0, true); }
-            sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
         } elseif ($marzban_list_get['config'] == "onconfig") {
             if (count($dataoutput['configs']) == 1) {
                 $urlimage = "$from_id$randomString.png";
@@ -4230,7 +4225,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         } else {
             sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
             if (function_exists('botFinishBuyInvoiceMsg')) { botFinishBuyInvoiceMsg($from_id, $__inv_mid ?? 0, $info_product['name_product'] ?? '', $__buy_deducted ?? 0, true); }
-            sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
         }
     }
     // موجودی قبلاً اتمیک کسر شده — فقط لاگ و آزادسازی قفل
