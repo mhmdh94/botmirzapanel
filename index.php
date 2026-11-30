@@ -478,9 +478,10 @@ if ($user['User_Status'] == "block" && !in_array(strval($from_id), array_map('st
         ]);
         $body = (isset($text) && is_string($text) && trim($text) !== '') ? $text : ($caption ?? '[رسانه]');
         $textsendadmin = sprintf(
-            $textbotlang['users']['support']['GetMessageOfUser'] ?? "📥 پیام پشتیبانی\n\n🆔 %s\n👤 @%s\n\n%s",
+            $textbotlang['users']['support']['GetMessageOfUser'] ?? "📥 پیام پشتیبانی\n\n🆔 %s\n👤 @%s\n%s\n\n%s",
             $from_id,
             $username ?? '-',
+            botSupportUserStats($from_id),
             $body
         );
         $textsendadmin = "⛔ <b>پیام از کاربر مسدود</b>\n" . $textsendadmin;
@@ -3370,7 +3371,7 @@ if ($text == $datatextbot['text_support'] || $text == "/support" || $datain == "
             ]
         ]);
         if ($text) {
-            $textsendadmin = sprintf($textbotlang['users']['support']['GetMessageOfUser'], $from_id, $username, $text);
+            $textsendadmin = sprintf($textbotlang['users']['support']['GetMessageOfUser'], $from_id, $username, botSupportUserStats($from_id), $text);
             if (function_exists('notifyAdmins')) {
                 notifyAdmins('sendmessage', [
                     'text' => $textsendadmin,
@@ -3385,7 +3386,7 @@ if ($text == $datatextbot['text_support'] || $text == "/support" || $datain == "
             }
         }
         if ($photo) {
-            $textsendadmin = sprintf($textbotlang['users']['support']['GetMessageOfUser'], $from_id, $username, $caption);
+            $textsendadmin = sprintf($textbotlang['users']['support']['GetMessageOfUser'], $from_id, $username, botSupportUserStats($from_id), $caption);
             if (function_exists('notifyAdmins')) {
                 notifyAdmins('sendphoto', [
                     'photo' => $photoid,

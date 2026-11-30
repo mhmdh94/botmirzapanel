@@ -345,6 +345,7 @@ $textbotlang['users']['support']['GetMessageOfUser'] = "📥 <b>پیام پشت�
 
 🆔 <code>%s</code>
 👤 @%s
+%s
 
 📝 متن پیام:
 

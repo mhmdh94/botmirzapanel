@@ -4618,6 +4618,29 @@ function getAffiliatesEarned($user_id)
  * نمایش کامل اطلاعات کاربر برای ادمین (متن + دکمه‌های مدیریت)
  * همان صفحه‌ای که از «جستجوی کاربر» می‌آید
  */
+function botSupportUserStats($uid)
+{
+    global $pdo;
+    $uid = intval($uid);
+    $balance = 0;
+    $services = 0;
+    try {
+        $st = $pdo->prepare('SELECT Balance FROM user WHERE id = :id LIMIT 1');
+        $st->execute([':id' => $uid]);
+        $balance = intval($st->fetchColumn());
+    } catch (Exception $e) {
+    }
+    try {
+        $statuses = ['active', 'end_of_time', 'end_of_volume', 'sendedwarn'];
+        $in = implode(',', array_map([$pdo, 'quote'], $statuses));
+        $st = $pdo->prepare('SELECT COUNT(*) FROM invoice WHERE id_user = :id AND status IN (' . $in . ')');
+        $st->execute([':id' => $uid]);
+        $services = intval($st->fetchColumn());
+    } catch (Exception $e) {
+    }
+    return '💰 موجودی: ' . number_format($balance) . ' تومان' . PHP_EOL . '🟢 سرویس فعال: ' . $services;
+}
+
 function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
 {
     global $pdo, $textbotlang, $keyboardadmin;
