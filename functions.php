@@ -1654,7 +1654,7 @@ function DirectPayment($order_id)
         }
         // 2) همان کاربر + unpaid (اگر یوزرنیم عوض/ناسازگار شده)
         if ((!$get_invoice || !is_array($get_invoice)) && $uid_pay > 0) {
-            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE id_user = :uid AND (Status = 'unpaid' OR status = 'unpaid') ORDER BY id DESC LIMIT 1");
+            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE id_user = :uid AND (Status = 'unpaid' OR status = 'unpaid') ORDER BY time_sell DESC LIMIT 1");
             $stmt->bindParam(':uid', $uid_pay, PDO::PARAM_STR);
             $stmt->execute();
             $get_invoice = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -1664,7 +1664,7 @@ function DirectPayment($order_id)
         }
         // 3) یوزرنیم بدون فیلتر status — فقط اگر هنوز active نشده و مال همین کاربر است
         if ((!$get_invoice || !is_array($get_invoice)) && $uname_pay !== '' && $uid_pay > 0) {
-            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE username = :username AND id_user = :uid ORDER BY id DESC LIMIT 1");
+            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE username = :username AND id_user = :uid ORDER BY time_sell DESC LIMIT 1");
             $stmt->bindParam(':username', $uname_pay, PDO::PARAM_STR);
             $stmt->bindParam(':uid', $uid_pay, PDO::PARAM_STR);
             $stmt->execute();
