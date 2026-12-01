@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.84";
+$version = "2.6.85";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3987,6 +3987,13 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     if ($dataoutput['username'] == null) {
         $err_msg = formatPanelErrorMsg($dataoutput['msg'] ?? null);
+        // نسخه 2.6.85: فاکتوری که با وضعیت «active» ثبت شده بود ولی ساخت سرویس روی پنل شکست خورد،
+        // باید failed شود تا فاکتور یتیم (active بدون سرویس واقعی) در دیتابیس باقی نماند.
+        try {
+            update("invoice", "Status", "failed", "id_invoice", $randomString);
+        } catch (Throwable $e_fail) {
+            error_log('invoice fail-mark: ' . $e_fail->getMessage());
+        }
         // موجودی قبل از ساخت کسر شده — در صورت خطا برگردان
         $price_try = intval($__buy_deducted ?? $priceproduct ?? 0);
         $bal_before = intval($__bal_before ?? $user['Balance'] ?? 0);
