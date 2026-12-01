@@ -3906,7 +3906,8 @@ function buildAdminShopSectionText()
         . "🎁 کد هدیه: <b>" . number_format($gift) . "</b>\n"
         . "🔑 اکانت تست: <b>" . ($ut_on ? '✅ روشن' : '❌ خاموش') . "</b>\n"
         . botFeaturedProductLine()
-        . (function_exists('botBestSellerLine') ? botBestSellerLine() : '') . "\n"
+        . (function_exists('botBestSellerLine') ? botBestSellerLine() : '')
+        . (function_exists('botWorstSellerLine') ? botWorstSellerLine() : '') . "\n"
         . "یک بخش را انتخاب کنید:";
 }
 
@@ -9864,6 +9865,15 @@ function botBestSellerLine()
     return "🔥 پرفروشترین (۳۰ روز اخیر): <b>" . htmlspecialchars($n, ENT_QUOTES, 'UTF-8') . "</b>\n";
 }
 
+function botWorstSellerLine()
+{
+    $n = function_exists('botWorstSellerName') ? botWorstSellerName() : '';
+    if ($n === '') {
+        return '';
+    }
+    return "📉 بدون فروش (۳۰ روز اخیر): <b>" . htmlspecialchars($n, ENT_QUOTES, 'UTF-8') . "</b>\n";
+}
+
 /** نسخه 2.5.4: پیام خوش‌آمد سه‌قدمی (کاربر جدید؛ با یا بدون لینک دعوت) */
 function botSendWelcome($uid)
 {
@@ -11256,6 +11266,38 @@ function botBestSellerName()
         $r = $st->fetch(PDO::FETCH_ASSOC);
         if ($r && intval($r['c']) >= 2) {
             $v = strval($r['name_product']);
+        }
+    } catch (Throwable $e) {
+        $v = '';
+    }
+    return $v;
+}
+
+function botWorstSellerName()
+{
+    global $pdo;
+    static $v = null;
+    if ($v !== null) {
+        return $v;
+    }
+    $v = '';
+    try {
+        $since = time() - 30 * 86400;
+        $st = $pdo->prepare("SELECT DISTINCT name_product FROM invoice WHERE name_product IS NOT NULL AND name_product <> '' AND name_product <> 'usertest' AND ((time_sell REGEXP '^[0-9]+$' AND CAST(time_sell AS UNSIGNED) >= :t) OR (time_sell NOT REGEXP '^[0-9]+$' AND time_sell >= :d))");
+        $st->execute([':t' => $since, ':d' => date('Y-m-d H:i:s', $since)]);
+        $sold = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+        $products = select("product", "name_product", null, null, "fetchAll");
+        if (is_array($products)) {
+            foreach ($products as $row) {
+                $pname = strval($row['name_product'] ?? '');
+                if ($pname === '' || $pname === 'usertest') {
+                    continue;
+                }
+                if (!in_array($pname, $sold, true)) {
+                    $v = $pname;
+                    break;
+                }
+            }
         }
     } catch (Throwable $e) {
         $v = '';
