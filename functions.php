@@ -11818,10 +11818,8 @@ function botMinDepositKeyboard($min)
     $min = intval($min);
     $rows = [];
     if ($min > 0) {
-        $minLabel = strtr(number_format($min), [
-            '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
-            '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹', ',' => '٬',
-        ]);
+        // نسخه 2.6.97: اعداد دکمه با ارقام انگلیسی (قبلاً به فارسی تبدیل میشد)
+        $minLabel = number_format($min);
         $rows[] = [['text' => '💰 پرداخت حداقل مبلغ · ' . $minLabel . ' تومان', 'callback_data' => 'dep_min_go']];
     }
     $rows[] = [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت', 'callback_data' => 'backuser']];
