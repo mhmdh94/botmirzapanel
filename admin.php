@@ -2844,6 +2844,8 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     $__empty_kb = json_encode(['inline_keyboard' => []]);
     if (!empty($__cb_msg['photo']) || (isset($__cb_msg['caption']) && strval($__cb_msg['caption']) !== '')) {
         $__cap = strval($__cb_msg['caption'] ?? $caption ?? '');
+        // نسخه 2.6.88: کپشن اصلی رسید (مبلغ/نام/شماره کارت) را نگه میداریم تا در پیام نهایی رد پاک نشود
+        update("user", "Processing_value_four", "rejcap|" . base64_encode($__cap), "id", $from_id);
         $__new_cap = ($__cap !== '' ? $__cap . "\n\n" : '') . $__rj_note;
         telegram('editMessageCaption', [
             'chat_id' => $from_id,
@@ -2876,9 +2878,17 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     // به‌روزرسانی پیام رسید: از «در حال رد» به «رد شد»
     $__reason_safe = htmlspecialchars(strval($text), ENT_QUOTES, 'UTF-8');
     $__order_safe = htmlspecialchars(strval($rj_order), ENT_QUOTES, 'UTF-8');
-    $__final = "❌ <b>پرداخت رد شد</b>\n"
+    // نسخه 2.6.88: کپشن اصلی ذخیرهشده (مبلغ/نام/شماره کارت) را بازیابی کن تا پاک نشود
+    $__orig_cap = '';
+    $__pv4 = strval($user['Processing_value_four'] ?? '');
+    if (strpos($__pv4, 'rejcap|') === 0) {
+        $__orig_cap = strval(base64_decode(substr($__pv4, 7)));
+        update("user", "Processing_value_four", "0", "id", $from_id);
+    }
+    $__reject_label = "❌ <b>پرداخت رد شد</b>\n"
         . "🧾 کد: <code>{$__order_safe}</code>\n"
         . "✍️ دلیل: {$__reason_safe}";
+    $__final = ($__orig_cap !== '' ? $__orig_cap . "\n\n" : '') . $__reject_label;
     $__empty_kb = json_encode(['inline_keyboard' => []]);
     if ($rj_msgid !== '' && $rj_msgid !== '0' && $rj_msgid !== null) {
         $__mid = intval($rj_msgid);
@@ -2900,10 +2910,7 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     }
     $__rj_show = htmlspecialchars(strval($rj_order), ENT_QUOTES, 'UTF-8');
     $__rj_uid_show = htmlspecialchars(strval($rj_uid), ENT_QUOTES, 'UTF-8');
-    $__rj_admin_msg = ($textbotlang['Admin']['Payment']['Rejected'] ?? '⭕️ پرداخت رد شد')
-        . "\n🆔 کاربر: <code>{$__rj_uid_show}</code>"
-        . "\n🧾 سفارش: <code>{$__rj_show}</code>";
-    sendmessage($from_id, $__rj_admin_msg, $keyboardadmin, 'HTML');
+    // نسخه 2.6.88: پیام خلاصهٔ تکراری به ادمین حذف شد — پیام رسید (که بالاتر ویرایش و کپشن اصلی‌اش حفظ شد) کافی است
     try {
         $rj_msg = sprintf(
             $textbotlang['users']['moeny']['rejectresid'] ?? "❌ <b>پرداخت رد شد</b>\n✍️ دلیل: %s\n🧾 کد: <code>%s</code>",
