@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.81";
+$version = "2.6.82";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1095,12 +1095,11 @@ if ($text == $datatextbot['text_Purchased_services'] || $datain == "backorder" |
         ];
     }
     // نسخه 2.6.80: شماره صفحه («صفحه N از M») زیر عنوان لیست
-    $__pg_label = function_exists('botPaginationLabel') ? botPaginationLabel($page, $invoices, $items_per_page) : '';
     $keyboard_json = json_encode($keyboardlists);
     if ($datain == "backorder") {
-        Editmessagetext($from_id, $message_id, $textbotlang['users']['sell']['service_sell'] . $__pg_label . (!empty($__has_ended) ? ($textbotlang['users']['sell']['service_sell_endwarn'] ?? '') : ''), $keyboard_json);
+        Editmessagetext($from_id, $message_id, $textbotlang['users']['sell']['service_sell'] . (!empty($__has_ended) ? ($textbotlang['users']['sell']['service_sell_endwarn'] ?? '') : ''), $keyboard_json);
     } else {
-        sendmessage($from_id, $textbotlang['users']['sell']['service_sell'] . $__pg_label . (!empty($__has_ended) ? ($textbotlang['users']['sell']['service_sell_endwarn'] ?? '') : ''), $keyboard_json, 'html');
+        sendmessage($from_id, $textbotlang['users']['sell']['service_sell'] . (!empty($__has_ended) ? ($textbotlang['users']['sell']['service_sell_endwarn'] ?? '') : ''), $keyboard_json, 'html');
     }
 }
 if ($datain == 'next_page') {
@@ -1157,11 +1156,9 @@ if ($datain == 'next_page') {
     }
     $keyboardlists['inline_keyboard'][] = $pagination_buttons;
     // نسخه 2.6.80: شماره صفحه («صفحه N از M») زیر عنوان لیست
-    $__pg_label = function_exists('botPaginationLabel') ? botPaginationLabel($next_page, $numpage, $items_per_page) : '';
-    $__text_base = preg_replace('/\n📄 صفحه <b>\d+<\/b> از <b>\d+<\/b>\n?$/u', '', $text_callback);
     $keyboard_json = json_encode($keyboardlists);
     update("user", "pagenumber", $next_page, "id", $from_id);
-    Editmessagetext($from_id, $message_id, $__text_base . $__pg_label, $keyboard_json);
+    Editmessagetext($from_id, $message_id, $text_callback, $keyboard_json);
 } elseif ($datain == 'previous_page') {
     $page = $user['pagenumber'];
     $items_per_page = 10;
@@ -1214,11 +1211,9 @@ if ($datain == 'next_page') {
     }
     $keyboardlists['inline_keyboard'][] = $pagination_buttons;
     // نسخه 2.6.80: شماره صفحه («صفحه N از M») زیر عنوان لیست
-    $__pg_label = function_exists('botPaginationLabel') ? botPaginationLabel($next_page, (function_exists('botCountListedServices') ? botCountListedServices($from_id) : select("invoice", "id_user", "id_user", $from_id, "count")), $items_per_page) : '';
-    $__text_base = preg_replace('/\n📄 صفحه <b>\d+<\/b> از <b>\d+<\/b>\n?$/u', '', $text_callback);
     $keyboard_json = json_encode($keyboardlists);
     update("user", "pagenumber", $next_page, "id", $from_id);
-    Editmessagetext($from_id, $message_id, $__text_base . $__pg_label, $keyboard_json);
+    Editmessagetext($from_id, $message_id, $text_callback, $keyboard_json);
 }
 if ($datain == "usernotlist") {
     sendmessage($from_id, $textbotlang['users']['status']['SendUsername'], $backuser, 'html');
