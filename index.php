@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.92";
+$version = "2.6.93";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3891,7 +3891,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         update("user", "Processing_value_tow", "getconfigafterpay", "id", $from_id);
         return;
     }
-    Editmessagetext($from_id, $message_id, $text_callback, json_encode(['inline_keyboard' => []]));
+    // نسخه 2.6.93: خط Editmessagetext با متغیر $text_callback تعریفنشده حذف شد (باعث خطای تلگرام "text must be non-empty" میشد)
     // قفل + کسر اتمیک قبل از ساخت سرویس (ضد دابل‌کلیک)
     $__price_buy = intval($priceproduct);
     $__buy_lock = function_exists('paymentAcquireLock') ? paymentAcquireLock($from_id, 'buy') : true;
