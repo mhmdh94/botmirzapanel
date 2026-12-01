@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.83";
+$version = "2.6.84";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -679,14 +679,6 @@ if (!$__is_admin) {
             return;
         }
     }
-}
-// وضعیت ربات (مستقل از ضداسپم)
-if (($setting['Bot_Status'] ?? '') == "✅  ربات روشن است" && !in_array($from_id, $admin_ids)) {
-    sendmessage($from_id, $textbotlang['users']['updatingbot'], null, 'html');
-    foreach ($admin_ids as $admin) {
-        sendmessage($admin, "❌ ادمین عزیز ربات فعال نیست جهت فعال‌سازی به منوی تنظیمات عمومی > روشن/خاموش قابلیت‌ها بروید تا رباتتان فعال شود.", null, 'html');
-    }
-    return;
 }
 // نسخه 2.4.4: هشدار اجرا نشدن کرون (حداکثر هر ۳۰ دقیقه)
 if (function_exists('botWatchdogTick')) {
