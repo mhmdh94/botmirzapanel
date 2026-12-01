@@ -11283,17 +11283,35 @@ function botWorstSellerName()
     $v = '';
     try {
         $since = time() - 30 * 86400;
-        // نسخه 2.6.100: بهجای «صفر فروش»، محصولی با کمترین تعداد فروش در بین محصولات فروختهشده
-        $st = $pdo->prepare("SELECT name_product, COUNT(*) AS c FROM invoice
-            WHERE name_product IS NOT NULL AND name_product <> '' AND name_product <> 'usertest'
-              AND CAST(price_product AS UNSIGNED) > 0
-              AND ((time_sell REGEXP '^[0-9]+$' AND CAST(time_sell AS UNSIGNED) >= :t)
-                OR (time_sell NOT REGEXP '^[0-9]+$' AND time_sell >= :d))
-            GROUP BY name_product ORDER BY c ASC LIMIT 1");
-        $st->execute([':t' => $since, ':d' => date('Y-m-d H:i:s', $since)]);
-        $r = $st->fetch(PDO::FETCH_ASSOC);
-        if ($r) {
-            $v = strval($r['name_product']);
+        // نسخه 2.6.101: فقط محصولاتی که هماکنون در فهرست محصولات فعال وجود دارند (نه محصولات حذف/تغییرنامیافته قدیمی)
+        $active_products = select("product", "name_product", null, null, "fetchAll");
+        $active_names = [];
+        if (is_array($active_products)) {
+            foreach ($active_products as $row) {
+                $pn = strval($row['name_product'] ?? '');
+                if ($pn !== '' && $pn !== 'usertest') {
+                    $active_names[] = $pn;
+                }
+            }
+        }
+        if (!empty($active_names)) {
+            $st = $pdo->prepare("SELECT name_product, COUNT(*) AS c FROM invoice
+                WHERE name_product IS NOT NULL AND name_product <> '' AND name_product <> 'usertest'
+                  AND CAST(price_product AS UNSIGNED) > 0
+                  AND ((time_sell REGEXP '^[0-9]+$' AND CAST(time_sell AS UNSIGNED) >= :t)
+                    OR (time_sell NOT REGEXP '^[0-9]+$' AND time_sell >= :d))
+                GROUP BY name_product ORDER BY c ASC");
+            $st->execute([':t' => $since, ':d' => date('Y-m-d H:i:s', $since)]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $pname = strval($row['name_product'] ?? '');
+                    if (in_array($pname, $active_names, true)) {
+                        $v = $pname;
+                        break;
+                    }
+                }
+            }
         }
     } catch (Throwable $e) {
         $v = '';
