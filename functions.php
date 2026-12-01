@@ -1936,6 +1936,13 @@ function DirectPayment($order_id)
             } catch (Throwable $e) {
             }
         }
+        // نسخه 2.6.92: بعد از تایید رسید کارت‌به‌کارت (غیر mikrotik)، کیبورد منوی اصلی هم باز شود
+        if (($marzban_list_get['type'] ?? '') !== 'mikrotik') {
+            try {
+                sendmessage($uid_buyer, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (function_exists('botMenuForBalance') ? (botMenuForBalance($uid_buyer) ?: ($keyboard ?? null)) : ($keyboard ?? null)), 'HTML');
+            } catch (Throwable $e) {
+            }
+        }
         $partsdic = explode("_", $Balance_id['Processing_value_four']);
 
         if ($partsdic[0] == "dis") {
