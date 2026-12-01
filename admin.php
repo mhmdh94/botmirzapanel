@@ -2889,7 +2889,17 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
         . "🧾 کد: <code>{$__order_safe}</code>\n"
         . "✍️ دلیل: {$__reason_safe}";
     $__final = ($__orig_cap !== '' ? $__orig_cap . "\n\n" : '') . $__reject_label;
-    $__empty_kb = json_encode(['inline_keyboard' => []]);
+    // نسخه 2.6.89: مثل حالت تأیید، زیر رسید ردشده هم یک دکمهٔ وضعیت (غیرفعال) نشان بده
+    $__reject_kb = json_encode([
+        'inline_keyboard' => [
+            [
+                ['text' => '🔴 رد شده است', 'callback_data' => "none"],
+            ],
+            [
+                ['text' => '👤 اطلاعات کاربر', 'callback_data' => "userinfo_pay_{$rj_uid}"],
+            ],
+        ]
+    ]);
     if ($rj_msgid !== '' && $rj_msgid !== '0' && $rj_msgid !== null) {
         $__mid = intval($rj_msgid);
         // اول کپشن (رسید عکسی)؛ اگر نشد متن
@@ -2898,11 +2908,11 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
             'message_id' => $__mid,
             'caption' => $__final,
             'parse_mode' => 'HTML',
-            'reply_markup' => $__empty_kb,
+            'reply_markup' => $__reject_kb,
         ]);
         $__cap_ok = is_array($__cap_res) && !empty($__cap_res['ok']);
         if (!$__cap_ok) {
-            Editmessagetext($from_id, $__mid, $__final, $__empty_kb);
+            Editmessagetext($from_id, $__mid, $__final, $__reject_kb);
         }
     }
     if ($rj_order !== '' && function_exists('botMarkReceiptMsgs')) {
