@@ -2225,6 +2225,14 @@ if (in_array($from_id, $admin_ids) && preg_match('/^shop_ep_(price|vol|time|name
 
 # --- step handlers برای ویرایش از لیست اینلاین ---
 $__shop_step = strval($user['step'] ?? '');
+// نسخه 2.6.87: اگر ادمین وسط ویرایش قیمت/حجم/زمان/نام/دسته محصول، یک دکمه اینلاین دیگر بزند (نه متن بفرستد)،
+// step قبلی را خنثی کن تا پیام متنی بعدی او به اشتباه به عنوان «مقدار جدید محصول» ثبت نشود.
+$__shop_edit_steps = ['shop_change_price', 'shop_change_vol', 'shop_change_time', 'shop_change_name', 'shop_change_cat'];
+if (in_array($from_id, $admin_ids) && in_array($__shop_step, $__shop_edit_steps, true) && !empty($datain)) {
+    step('home', $from_id);
+    $user['step'] = 'home';
+    $__shop_step = 'home';
+}
 if (in_array($from_id, $admin_ids) && $__shop_step === 'shop_change_price' && !empty($text) && empty($datain)) {
     if ($text === ($textbotlang['Admin']['Back-Adminment'] ?? '')) { step('home', $from_id); return; }
     if (!ctype_digit(preg_replace('/\D/', '', $text)) && !ctype_digit($text)) {
