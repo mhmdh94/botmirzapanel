@@ -243,8 +243,11 @@ class ManagePanel
         global $connect;
         $Get_Data_Panel = select("marzban_panel", "*", "name_panel", $name_panel, "select");
         if ($Get_Data_Panel['type'] == "marzban" || $Get_Data_Panel['type'] == "pasarguard") {
-            Modifyuser($name_panel, $username, $config);
+            // نسخه 2.6.86: قبلاً اینجا به‌جای تابع واقعی پنل (pasarguard.php)، خودِ این متد
+            // به‌اشتباه و بدون ارجاع صریح صدا زده می‌شد (بازگشتی بی‌اثر) و نتیجه هم return نمی‌شد؛
+            // یعنی تمدید سرویس برای مرزبان/پاسارگارد واقعاً به پنل اعمال نمی‌شد.
+            $Output = \Modifyuser($name_panel, $username, $config);
         }
-
+        return $Output;
     }
 }
