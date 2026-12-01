@@ -9654,6 +9654,9 @@ function botHealthPage($note = '')
         $__bk_ok = $bk > 0 && (time() - $bk) <= intval($__bh * 3600 * 1.5) + 1800;
     }
     $t .= "• آخرین بکاپ موفق: " . ($bk_on ? ($__bk_ok ? '🟢 ' : '🔴 ') : '') . botAgoText($bk) . ($bk_on ? '' : ' (بکاپ خودکار خاموش)') . "\n";
+    // نسخه 2.6.78: وضعیت کرون صف ارسال همگانی (قبلاً از مسیر وبهوک نصب میشد؛ حذف شد، حالا باید دستی نصب شود)
+    $sm = intval(@file_get_contents($dir . '/sendmessage.last'));
+    $t .= "• کرون صف ارسال همگانی: " . ($sm > 0 && time() - $sm <= 300 ? '🟢 ' . botAgoText($sm) : ($sm > 0 ? '🔴 ' . botAgoText($sm) : '⚠️ هرگز اجرا نشده — باید دستی در crontab اضافه شود (راهنما در README)')) . "\n";
     $t .= "• پیام همگانی: " . (is_file($dir . '/info') ? '📨 در حال ارسال' : '—') . "\n";
     // نسخه 2.6.27: وب‌هوک تلگرام، دیتابیس و سرور
     $t .= botHealthExtraSection();

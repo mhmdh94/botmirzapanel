@@ -6,6 +6,8 @@ require_once '../botapi.php';
 botRequireCronAccess();
 require_once '../functions.php';
 require_once '../text.php';
+// نسخه 2.6.78: زمان آخرین اجرا (صفحه سلامت ربات) — همان الگوی smart_cron/croncard
+@file_put_contents(__DIR__ . '/sendmessage.last', strval(time()));
 // نسخه 2.3.9: صف ارسال همگانی (متن / عکس / فوروارد) + گزارش پیشرفت
 if (!is_file('info') || !is_file('users.json')) return;
 $__lock = @fopen(__DIR__ . '/sendmessage.lock', 'c');

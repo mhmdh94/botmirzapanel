@@ -30,7 +30,10 @@ bash <(curl -sSL https://raw.githubusercontent.com/mhmdh94/botmirzapanel/main/in
 ```cron
 */5 * * * * php /var/www/html/YOURBOT/cron/smart_cron.php >/dev/null 2>&1
 */3 * * * * php /var/www/html/YOURBOT/cron/croncard.php >/dev/null 2>&1
+* * * * * php /var/www/html/YOURBOT/cron/sendmessage.php >/dev/null 2>&1
 ```
+
+**نسخه 2.6.78:** نصب خودکار کرون `sendmessage.php` (صف ارسال همگانی) از مسیر وبهوک حذف شد (ریسک امنیتی/عملکردی روی هر پیام تلگرام). این کرون را حتماً دستی طبق خط بالا اضافه کنید، وگرنه ارسال همگانی کار نمیکند. وضعیتش از پنل ادمین → 🩺 سلامت ربات قابل بررسی است.
 کرون‌های قدیمی (`removeexpire` و …) را اگر smart دارید خاموش کنید.
 
 ---

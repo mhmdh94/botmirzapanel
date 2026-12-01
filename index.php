@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.77";
+$version = "2.6.78";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -333,15 +333,9 @@ if (
 
 
 
-if (function_exists('shell_exec') && is_callable('shell_exec')) {
-    $existingCronCommands = shell_exec('crontab -l');
-    $phpFilePath = "https://$domainhosts/cron/sendmessage.php";
-    $cronCommand = "*/1 * * * * curl $phpFilePath";
-    if (strpos($existingCronCommands, $cronCommand) === false) {
-        $command = "(crontab -l ; echo '$cronCommand') | crontab -";
-        shell_exec($command);
-    }
-}
+// نسخه 2.6.78: نصب خودکار crontab از مسیر وبهوک حذف شد (ریسک امنیتی/عملکردی).
+// کرون cron/sendmessage.php باید دستی نصب شود (راهنما در README.md)؛
+// وضعیتش از پنل ادمین → تنظیمات قابل مشاهده است (botCronHealthCheck).
 #---------channel--------------#
 if ($user['username'] == "none" || $user['username'] == null) {
     update("user", "username", $username, "id", $from_id);
