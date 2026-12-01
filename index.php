@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.93";
+$version = "2.6.94";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2234,6 +2234,8 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     if (!empty($message_id)) {
         Editmessagetext($from_id, $message_id, "⏳ در حال تمدید سرویس <code>{$usernamepanel}</code> ...", json_encode(['inline_keyboard' => []]));
     }
+    // نسخه 2.6.94: عملیات پنل تمدید (کیف پول) در try/catch تا در صورت خطا پول کسرشده برگردد
+    try {
     $ManagePanel->ResetUserDataUsage($nameloc['Service_location'], $user['Processing_value']);
     if (($marzban_list_get['type'] == "marzban" || $marzban_list_get['type'] == "pasarguard")) {
         if (intval($product['Service_time']) == 0) {
@@ -2347,6 +2349,33 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
             setjob($namepanel, "date", $newDate, $datauser['id']);
         }
         setjob($namepanel, "total_data", $product['Volume_constraint'], $datauser['id']);
+    }
+    } catch (Throwable $e_ext_panel) {
+        // نسخه 2.6.94: خطای پنل در تمدید کیف پول — پول کسرشده را برگردان تا کاربر بدون سرویس تمدیدشده پول از دست نداده باشد
+        if (function_exists('atomicAddBalance')) {
+            atomicAddBalance($from_id, $__price_ext);
+        } else {
+            $__br_ext = select("user", "Balance", "id", $from_id, "select");
+            $__bv_ext = is_array($__br_ext) ? intval($__br_ext['Balance'] ?? 0) : intval($__br_ext);
+            update("user", "Balance", $__bv_ext + $__price_ext, "id", $from_id);
+        }
+        if (isset($__ext_dc_release) && is_callable($__ext_dc_release)) {
+            $__ext_dc_release();
+        }
+        if (isset($__lock_fp) && is_resource($__lock_fp)) {
+            @flock($__lock_fp, LOCK_UN);
+            @fclose($__lock_fp);
+        }
+        if (!empty($__lock_path) && is_file($__lock_path)) {
+            @unlink($__lock_path);
+        }
+        if (function_exists('botLogException')) {
+            botLogException($e_ext_panel, 'renew');
+        } else {
+            error_log('extend wallet panel fail: ' . $e_ext_panel->getMessage());
+        }
+        sendmessage($from_id, "❌ تمدید با خطا مواجه شد. مبلغ تمدید به کیف پول برگشت.\nاز «سرویسهای من» دوباره تلاش کنید.", $keyboard, 'HTML');
+        return;
     }
     $keyboardextendfnished = json_encode([
         'inline_keyboard' => [
