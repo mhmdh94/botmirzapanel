@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.90";
+$version = "2.6.91";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4219,8 +4219,12 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                     'parse_mode' => "HTML",
                 ]);
                 unlink($urlimage);
+                // نسخه 2.6.91: بعد از ارسال کانفیگ، کیبورد منوی اصلی هم باز شود
+                sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
             } else {
                 sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
+                // نسخه 2.6.91: بعد از ارسال کانفیگ، کیبورد منوی اصلی هم باز شود
+                sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
             }
         } else {
             sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
