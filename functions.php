@@ -9871,7 +9871,7 @@ function botWorstSellerLine()
     if ($n === '') {
         return '';
     }
-    return "📉 بدون فروش (۳۰ روز اخیر): <b>" . htmlspecialchars($n, ENT_QUOTES, 'UTF-8') . "</b>\n";
+    return "📉 کمترین فروش (۳۰ روز اخیر): <b>" . htmlspecialchars($n, ENT_QUOTES, 'UTF-8') . "</b>\n";
 }
 
 /** نسخه 2.5.4: پیام خوش‌آمد سه‌قدمی (کاربر جدید؛ با یا بدون لینک دعوت) */
@@ -11283,21 +11283,17 @@ function botWorstSellerName()
     $v = '';
     try {
         $since = time() - 30 * 86400;
-        $st = $pdo->prepare("SELECT DISTINCT name_product FROM invoice WHERE name_product IS NOT NULL AND name_product <> '' AND name_product <> 'usertest' AND ((time_sell REGEXP '^[0-9]+$' AND CAST(time_sell AS UNSIGNED) >= :t) OR (time_sell NOT REGEXP '^[0-9]+$' AND time_sell >= :d))");
+        // نسخه 2.6.100: بهجای «صفر فروش»، محصولی با کمترین تعداد فروش در بین محصولات فروختهشده
+        $st = $pdo->prepare("SELECT name_product, COUNT(*) AS c FROM invoice
+            WHERE name_product IS NOT NULL AND name_product <> '' AND name_product <> 'usertest'
+              AND CAST(price_product AS UNSIGNED) > 0
+              AND ((time_sell REGEXP '^[0-9]+$' AND CAST(time_sell AS UNSIGNED) >= :t)
+                OR (time_sell NOT REGEXP '^[0-9]+$' AND time_sell >= :d))
+            GROUP BY name_product ORDER BY c ASC LIMIT 1");
         $st->execute([':t' => $since, ':d' => date('Y-m-d H:i:s', $since)]);
-        $sold = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
-        $products = select("product", "name_product", null, null, "fetchAll");
-        if (is_array($products)) {
-            foreach ($products as $row) {
-                $pname = strval($row['name_product'] ?? '');
-                if ($pname === '' || $pname === 'usertest') {
-                    continue;
-                }
-                if (!in_array($pname, $sold, true)) {
-                    $v = $pname;
-                    break;
-                }
-            }
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if ($r) {
+            $v = strval($r['name_product']);
         }
     } catch (Throwable $e) {
         $v = '';
