@@ -254,6 +254,35 @@ EOF
 }
 
 # Install Function
+# نسخه 2.6.79: نصب خودکار کرونهای لازم ربات (smart_cron, croncard, sendmessage)
+# بهصورت امن فقط یکبار موقع نصب — نه از مسیر وبهوک
+function install_bot_crons() {
+    local bot_dir="$1"
+    if [ -z "$bot_dir" ] || [ ! -d "$bot_dir" ]; then
+        return 1
+    fi
+    local entries=(
+        "*/5 * * * * php $bot_dir/cron/smart_cron.php >/dev/null 2>&1"
+        "*/3 * * * * php $bot_dir/cron/croncard.php >/dev/null 2>&1"
+        "* * * * * php $bot_dir/cron/sendmessage.php >/dev/null 2>&1"
+    )
+    local current
+    current=$(crontab -l 2>/dev/null)
+    for entry in "${entries[@]}"; do
+        local script_path
+        script_path=$(echo "$entry" | grep -oE '[^ ]+\.php')
+        if echo "$current" | grep -qF "$script_path"; then
+            continue
+        fi
+        current=$(printf '%s\n%s' "$current" "$entry")
+    done
+    if printf '%s\n' "$current" | crontab -; then
+        echo -e "\033[32mBot crons (smart_cron, croncard, sendmessage) configured successfully.\033[0m"
+    else
+        echo -e "\033[31m[WARNING]\033[0m Failed to install bot crons automatically. Add them manually (see README.md)."
+    fi
+}
+
 function install_bot() {
     echo -e "\e[32mInstalling mirza script ... \033[0m\n"
 
@@ -1335,6 +1364,9 @@ EOF
         echo -e "\033[31mError: Failed to execute table creation script at $TABLE_SETUP_URL.\033[0m"
         return 1
     }
+
+    # نسخه 2.6.79: نصب خودکار کرونهای لازم (smart_cron, croncard, sendmessage)
+    install_bot_crons "$BOT_DIR"
 
     # Output Bot Information
     echo -e "\033[32mBot installed successfully!\033[0m"
@@ -2861,6 +2893,9 @@ EOF
         echo -e "\033[31mError: Failed to execute table creation script at $TABLE_SETUP_URL.\033[0m"
         return 1
     }
+
+    # نسخه 2.6.79: نصب خودکار کرونهای لازم (smart_cron, croncard, sendmessage)
+    install_bot_crons "$BOT_DIR"
 
     ensure_apache_protection
 
