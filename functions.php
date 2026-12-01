@@ -11256,6 +11256,18 @@ function botBestSellerName()
 }
 
 /** نسخه 2.6.4: «💡 قیمت هر گیگ» برای پیش‌فاکتور؛ برای حجم نامحدود یا قیمت صفر رشته خالی */
+/** نسخه 2.6.80: خط «صفحه N از M» برای لیست سرویسهای من */
+function botPaginationLabel($current_page, $total_items, $items_per_page = 10)
+{
+    $items_per_page = max(1, intval($items_per_page));
+    $total_pages = max(1, intval(ceil(intval($total_items) / $items_per_page)));
+    $current_page = max(1, min(intval($current_page), $total_pages));
+    if ($total_pages <= 1) {
+        return '';
+    }
+    return "\n📄 صفحه <b>{$current_page}</b> از <b>{$total_pages}</b>\n";
+}
+
 function botPricePerGbText($price, $volume, $suffix = '', $prefix = '')
 {
     $p = intval($price);
