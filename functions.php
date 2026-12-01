@@ -9161,9 +9161,16 @@ function botHealthHasIssue()
             $wr = (is_array($w) && !empty($w['ok']) && is_array($w['result'] ?? null)) ? $w['result'] : null;
             if (is_array($wr)) {
                 $le = intval($wr['last_error_date'] ?? 0);
+                // نسخه 2.6.83: بهجای پنجره ثابت یک ساعته، خطا را فقط وقتی «فعال» در نظر بگیر که
+                // از زمان آن خطا، هیچ آپدیت موفقی از تلگرام دریافت نشده باشد. این از قرمزماندن
+                // دکمه برای یک ساعت کامل بعد از یک قطعی موقت و رفعشده جلوگیری میکند.
+                $lu_f = __DIR__ . '/cron/webhook_last_update.json';
+                $lu_d = json_decode(strval(@file_get_contents($lu_f)), true);
+                $last_update_t = is_array($lu_d) ? intval($lu_d['t'] ?? 0) : 0;
+                $error_still_active = ($le > 0) && ($last_update_t <= $le) && (time() - $le < 3600);
                 $bad = strval($wr['url'] ?? '') === ''
                     || intval($wr['pending_update_count'] ?? 0) > 100
-                    || ($le > 0 && time() - $le < 3600);
+                    || $error_still_active;
             }
         } catch (Throwable $e) {
         }

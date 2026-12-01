@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.82";
+$version = "2.6.83";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -45,6 +45,8 @@ if (!botVerifyWebhookSecret()) {
     http_response_code(403);
     die("Unauthorized access");
 }
+#-----------نسخه 2.6.83: ثبت زمان آخرین آپدیت موفق دریافتی (برای تشخیص درست سلامت وبهوک)------------#
+@file_put_contents(__DIR__ . '/cron/webhook_last_update.json', json_encode(['t' => time()]));
 #----------- نسخه 2.6.20: بستن چرخش دکمه + «در حال نوشتن» برای کارهای کند -----------#
 if (!empty($callback_query_id)) {
     register_shutdown_function(function () use ($callback_query_id) {
