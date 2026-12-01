@@ -9564,13 +9564,7 @@ function botHealthExtraSection()
             $url = strval($wr['url'] ?? '');
             $pend = intval($wr['pending_update_count'] ?? 0);
             $t .= "• وضعیت: " . ($url !== '' ? '🟢 تنظیم شده' : '🔴 تنظیم نشده') . " | صف: " . ($pend > 100 ? '🔴 ' : ($pend > 20 ? '🟡 ' : '🟢 ')) . number_format($pend) . "\n";
-            $le = intval($wr['last_error_date'] ?? 0);
-            if ($le > 0 && time() - $le < 86400) {
-                $msg = htmlspecialchars(mb_substr(strval($wr['last_error_message'] ?? ''), 0, 120, 'UTF-8'), ENT_QUOTES, 'UTF-8');
-                $t .= "• آخرین خطا: 🔴 " . botAgoText($le) . " — <code>{$msg}</code>\n";
-            } else {
-                $t .= "• آخرین خطا: 🟢 در ۲۴ ساعت اخیر خطایی نبوده\n";
-            }
+            // نسخه 2.6.98: خط «آخرین خطا» حذف شد (طبق درخواست کاربر)
         }
     } catch (Throwable $e) {
         $t .= "• ⚠️ خطا در بررسی وب‌هوک\n";

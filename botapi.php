@@ -89,6 +89,33 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
     }
     $line .= "\n";
     @error_log(rtrim($line));
+    // نسخه 2.6.98: اطلاعرسانی خودکار خطای ERROR به ادمین اصلی (با محدودیت نرخ، بدون اختلال در فرایند اصلی)
+    if ($level === 'ERROR') {
+        try {
+            $__eladm = select("admin", "id_admin", null, null, "FETCH_COLUMN");
+            $__main_admin = (is_array($__eladm) && !empty($__eladm)) ? intval($__eladm[0]) : 0;
+            if ($__main_admin > 0) {
+                $__rl_key = md5($section . '|' . strval($message));
+                $__rl_dir = sys_get_temp_dir();
+                $__rl_file = $__rl_dir . '/mirza_errnotify_' . $__rl_key . '.lock';
+                $__rl_now = time();
+                $__rl_last = (is_file($__rl_file)) ? intval(@file_get_contents($__rl_file)) : 0;
+                if (($__rl_now - $__rl_last) >= 300) {
+                    @file_put_contents($__rl_file, strval($__rl_now));
+                    $__sec_show = $section !== '' ? "[{$section}] " : '';
+                    $__msg_show = htmlspecialchars(mb_substr(strval($message), 0, 300, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+                    $__at_show = isset($safe['at']) ? htmlspecialchars(strval($safe['at']), ENT_QUOTES, 'UTF-8') : '';
+                    $__admin_msg = "🚨 <b>خطای ربات</b>\n\n" . $__sec_show . $__msg_show
+                        . ($__at_show !== '' ? "\n📍 <code>{$__at_show}</code>" : '');
+                    if (function_exists('sendmessage')) {
+                        sendmessage($__main_admin, $__admin_msg, null, 'HTML');
+                    }
+                }
+            }
+        } catch (Throwable $__e_notify) {
+            // هرگز اجازه نده خطای خودِ اطلاعرسانی، فرایند اصلی را متوقف کند
+        }
+    }
     $paths = [];
     if (defined('__DIR__')) {
         $paths[] = __DIR__ . '/error_log';
