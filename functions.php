@@ -9749,7 +9749,13 @@ function botProductLegend()
     if (function_exists('botBestSellerName') && botBestSellerName() !== '') {
         $p[] = '🔥 پرفروشترین ۳۰ روز اخیر';
     }
-    return $p ? "\n\n" . implode(' | ', $p) : '';
+    $legend = $p ? "\n\n" . implode(' | ', $p) : '';
+    // نسخه 2.6.104: راهنمای پکیج تخفیف شارژ کیف پول زیر لیست محصولات (فقط اگر پکیج تعریف شده باشد)
+    $pkgs = function_exists('getBalancePackages') ? getBalancePackages() : [];
+    if (is_array($pkgs) && !empty($pkgs)) {
+        $legend .= "\n\n💡 برای تخفیف، پکیج شارژ کیف پول تهیه کنید";
+    }
+    return $legend;
 }
 
 function botFeaturedProductCode()
