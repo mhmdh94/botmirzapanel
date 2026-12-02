@@ -3563,8 +3563,9 @@ function countUserActiveServices($user_id)
 }
 
 /**
- * نسخه 2.6.111: فقط سرویسهایی که واقعاً فعال (status = 'active') هستند - بدون end_of_time/end_of_volume/sendedwarn
- * مخصوص معیار سطح وفاداری - از countUserActiveServices جدا است تا روی 9 مصرفکنندهٔ دیگر آن اثر نگذارد.
+ * نسخه 2.6.112: سرویسهای واقعاً فعال (active یا sendedwarn - که طبق چرخهٔ وضعیت ربات یعنی فعال با اخطار نزدیک به پایان)
+ * بدون end_of_time/end_of_volume (منقضیشده). مخصوص معیار سطح وفاداری.
+ * از countUserActiveServices جدا است تا روی 9 مصرفکنندهٔ دیگر آن اثر نگذارد.
  */
 function countUserTrulyActiveServices($user_id)
 {
@@ -3574,7 +3575,7 @@ function countUserTrulyActiveServices($user_id)
         return 0;
     }
     try {
-        $st = $pdo->prepare("SELECT COUNT(*) FROM invoice WHERE id_user = ? AND (status = 'active' OR Status = 'active')");
+        $st = $pdo->prepare("SELECT COUNT(*) FROM invoice WHERE id_user = ? AND (status = 'active' OR status = 'sendedwarn' OR Status = 'active' OR Status = 'sendedwarn')");
         $st->execute([$user_id]);
         return intval($st->fetchColumn());
     } catch (Throwable $e) {
