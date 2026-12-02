@@ -873,6 +873,14 @@ $keyboard_rows[] = $row_svc;
 
 // ردیف: حساب کاربری (+موجودی) + تعرفه اشتراک (در صورت فعال بودن)
 $account_btn = $datatextbot['text_account'];
+// نسخه 2.6.113: ایموجی سطح وفاداری کنار دکمه مشخصات کاربری (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
+if (function_exists('getUserLoyaltyTierInfo') && isset($from_id) && $from_id) {
+    $__loy_info = getUserLoyaltyTierInfo($from_id);
+    if (is_array($__loy_info) && !empty($__loy_info['label'])) {
+        $__loy_emoji = mb_substr($__loy_info['label'], 0, mb_strpos($__loy_info['label'] . ' ', ' '), 'UTF-8');
+        $account_btn = $__loy_emoji . ' ' . $account_btn;
+    }
+}
 if (isset($setting['show_balance']) && ($setting['show_balance'] == '1' || $setting['show_balance'] === 1)) {
     $bal_user = 0;
     if (isset($from_id) && $from_id) {
@@ -881,7 +889,7 @@ if (isset($setting['show_balance']) && ($setting['show_balance'] == '1' || $sett
             $bal_user = intval($u_bal['Balance']);
         }
     }
-    $account_btn = $datatextbot['text_account'] . " | " . number_format($bal_user) . " ت";
+    $account_btn = $account_btn . " | " . number_format($bal_user) . " ت";
 }
 $row_account = [['text' => $account_btn]];
 if (!isset($setting['status_tariff_list']) || $setting['status_tariff_list'] == '1' || $setting['status_tariff_list'] === 1) {

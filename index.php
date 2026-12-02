@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.112";
+$version = "2.6.113";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3440,7 +3440,8 @@ if ($text == $datatextbot['text_support'] || $text == "/support" || $datain == "
 if ($datain == "fqQuestions") {
     sendmessage($from_id, $datatextbot['text_dec_fq'], null, 'HTML');
 }
-if ($text == $datatextbot['text_account'] || (isset($setting['show_balance']) && ($setting['show_balance']=='1'||$setting['show_balance']===1) && strpos(strval($text), strval($datatextbot['text_account'])) === 0)) {
+if ($text == $datatextbot['text_account'] || (isset($setting['show_balance']) && ($setting['show_balance']=='1'||$setting['show_balance']===1) && mb_strpos(strval($text), strval($datatextbot['text_account']), 0, 'UTF-8') !== false)) {
+    // نسخه 2.6.113: mb_strpos (نه strpos===0) چون حالا ممکن است ایموجی سطح وفاداری قبل از متن دکمه اضافه شده باشد
     $dateacc = jdate('Y/m/d');
     $timeacc = jdate('H:i:s');
     $countorder = select("invoice", "*", "id_user", $from_id, "count");
