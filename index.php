@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.114";
+$version = "2.6.115";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4296,7 +4296,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     // موجودی بعد از کسر — از مقدار محاسبه‌شده (نه number_format+intval که برای اعداد بالای 999 می‌شود 1)
     $bal_after_fmt = number_format($Balance_prim);
-    $price_fmt = number_format(intval(str_replace(',', '', strval($info_product['price_product']))));
+    // نسخه 2.6.115: گزارش کانال باید مبلغ واقعا کسرشده (با تخفیف وفاداری/کد) را نشان دهد، نه قیمت خام محصول
+    $price_fmt = number_format(intval($priceproduct));
     $active_svc_buy = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
     $text_report = sprintf($textbotlang['users']['Report']['reportbuy'], $username_ac, $price_fmt, $info_product['Volume_constraint'], $from_id, $username, $active_svc_buy, $user['Processing_value'], $bal_after_fmt);
     // نسخه 2.6.62: کد تخفیف و مبلغ پرداختی در همان گزارش خرید
