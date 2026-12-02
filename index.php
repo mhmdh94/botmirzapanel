@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.115";
+$version = "2.6.116";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4838,7 +4838,9 @@ if ($datain == "cart_to_offline" || $datain == "iranpay" || $datain == "sheba_of
         // نادیده
     }
     $active_svc = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
-    $textsendrasid = sprintf($textbotlang['users']['moeny']['cartresid'], $Processing_value, $from_id, $randomString, $username, $active_svc, $pay_note);
+    // نسخه 2.6.116: خط سطح وفاداری زیر سرویس فعال در رسید واریزی (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
+    $__loy_line_rcpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id) : '';
+    $textsendrasid = sprintf($textbotlang['users']['moeny']['cartresid'], $Processing_value, $from_id, $randomString, $username, $active_svc . $__loy_line_rcpt, $pay_note);
     $__adm_photo = [
         'photo' => $photoid,
         'reply_markup' => $Confirm_pay,
