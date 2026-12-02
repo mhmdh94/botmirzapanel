@@ -5263,6 +5263,65 @@ if ($datain == "balpkgadm_add") {
     sendmessage($from_id, $textbotlang['Admin']['balance_pkg']['saved'], buildBalancePackageAdminKeyboard(), 'HTML');
     step('home', $from_id);
 }
+if ($datain == "loyalty_settings") {
+    sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+}
+if ($datain == "loyaltyadm_toggle") {
+    if (function_exists('ensureLoyaltySettings')) { ensureLoyaltySettings(); }
+    $__lv = isLoyaltyEnabled() ? '0' : '1';
+    update("PaySetting", "ValuePay", $__lv, "NamePay", "loyalty_enabled");
+    if (!empty($message_id)) {
+        Editmessagetext($from_id, $message_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard());
+    } else {
+        sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+    }
+}
+if (preg_match('/^loyaltyadm_set_min_(\d+)$/', strval($datain), $m_lmin)) {
+    update("user", "Processing_value", $m_lmin[1], "id", $from_id);
+    sendmessage($from_id, "🔢 حداقل تعداد سرویس فعال جدید را وارد کنید (عدد صحیح بزرگتر از صفر):", $backadmin, 'HTML');
+    step('loyaltyadm_input_min', $from_id);
+} elseif ($user['step'] == 'loyaltyadm_input_min') {
+    $__idx = intval($user['Processing_value'] ?? -1);
+    $__nv = function_exists('botNormalizeDigits') ? botNormalizeDigits(trim(strval($text))) : trim(strval($text));
+    if (!ctype_digit($__nv) || intval($__nv) < 1 || intval($__nv) > 999999) {
+        sendmessage($from_id, "❌ عدد نامعتبر است. یک عدد صحیح بزرگتر از صفر وارد کنید.", $backadmin, 'HTML');
+        return;
+    }
+    $tiers = getLoyaltyTiers();
+    if ($__idx < 0 || $__idx >= count($tiers)) {
+        sendmessage($from_id, "❌ این سطح دیگر موجود نیست.", $backadmin, 'HTML');
+        step('home', $from_id);
+        return;
+    }
+    $tiers[$__idx]['min_services'] = intval($__nv);
+    saveLoyaltyTiers($tiers);
+    step('home', $from_id);
+    sendmessage($from_id, "✅ ذخیره شد.", $keyboardadmin, 'HTML');
+    sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+}
+if (preg_match('/^loyaltyadm_set_pct_(\d+)$/', strval($datain), $m_lpct)) {
+    update("user", "Processing_value", $m_lpct[1], "id", $from_id);
+    sendmessage($from_id, "🔢 درصد تخفیف جدید را وارد کنید (عدد بین 0 تا 90):", $backadmin, 'HTML');
+    step('loyaltyadm_input_pct', $from_id);
+} elseif ($user['step'] == 'loyaltyadm_input_pct') {
+    $__idx = intval($user['Processing_value'] ?? -1);
+    $__nv = function_exists('botNormalizeDigits') ? botNormalizeDigits(trim(strval($text))) : trim(strval($text));
+    if (!is_numeric($__nv) || floatval($__nv) < 0 || floatval($__nv) > 90) {
+        sendmessage($from_id, "❌ درصد نامعتبر است. عددی بین 0 تا 90 وارد کنید.", $backadmin, 'HTML');
+        return;
+    }
+    $tiers = getLoyaltyTiers();
+    if ($__idx < 0 || $__idx >= count($tiers)) {
+        sendmessage($from_id, "❌ این سطح دیگر موجود نیست.", $backadmin, 'HTML');
+        step('home', $from_id);
+        return;
+    }
+    $tiers[$__idx]['percent'] = floatval($__nv);
+    saveLoyaltyTiers($tiers);
+    step('home', $from_id);
+    sendmessage($from_id, "✅ ذخیره شد.", $keyboardadmin, 'HTML');
+    sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+}
 if (preg_match('/^balpkgadm_del_(.+)$/', strval($datain), $m_del)) {
     $id = $m_del[1];
     $list = array_values(array_filter(getBalancePackages(), function ($p) use ($id) {

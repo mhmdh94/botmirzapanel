@@ -3199,6 +3199,38 @@ function getUserLoyaltyDiscountPercent($uid)
     return $percent;
 }
 
+/** نسخه 2.6.109: صفحه مدیریت سطوح وفاداری در ادمین */
+function buildLoyaltyAdminKeyboard()
+{
+    $on = isLoyaltyEnabled();
+    $st = $on ? '✅ روشن' : '❌ خاموش';
+    $tiers = getLoyaltyTiers();
+    $rows = [];
+    $rows[] = [['text' => $st, 'callback_data' => 'loyaltyadm_toggle']];
+    foreach ($tiers as $i => $t) {
+        $label = botLoyaltyTierLabel($i);
+        $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
+        $rows[] = [['text' => "{$label} — حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف", 'callback_data' => 'adm_noop']];
+        $rows[] = [
+            ['text' => '✏️ تعداد سرویس', 'callback_data' => "loyaltyadm_set_min_{$i}"],
+            ['text' => '✏️ درصد تخفیف', 'callback_data' => "loyaltyadm_set_pct_{$i}"],
+        ];
+    }
+    $rows[] = [['text' => '↩️ بازگشت به مالی', 'callback_data' => 'finance_menu_back']];
+    return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
+}
+
+function botLoyaltyAdminText()
+{
+    $on = isLoyaltyEnabled();
+    $t = "🎖 <b>تنظیمات مشتری وفادار</b>\n\nوضعیت: " . ($on ? '✅ روشن' : '❌ خاموش');
+    $t .= "\n\nهر سطح بر اساس تعداد سرویس فعال کاربر فعال میشود. با دکمههای پایین هر سطح، تعداد سرویس یا درصد تخفیف را تغییر دهید.";
+    if (!$on) {
+        $t .= "\n\n⚠️ قابلیت خاموش است — این تنظیمات تا روشن شدن اثری ندارند.";
+    }
+    return $t;
+}
+
 /** نام + ایموجی سطح بر اساس ترتیب (۱م برنزی، ۲م نقرهای، ۳م طلایی، بعدی ویژه) - نسخه 2.6.107 */
 function botLoyaltyTierLabel($index)
 {
@@ -5165,6 +5197,9 @@ function buildFinanceKeyboard()
         ],
         [
             ['text' => $textbotlang['Admin']['balance_pkg']['menu'] ?? '🎁 پکیج افزایش موجودی', 'callback_data' => 'balance_packages_settings'],
+        ],
+        [
+            ['text' => '🎖 مشتری وفادار', 'callback_data' => 'loyalty_settings'],
         ],
     ];
     // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
