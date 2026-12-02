@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.113";
+$version = "2.6.114";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3820,9 +3820,11 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     update("user", "Processing_value_tow", $username_ac, "id", $from_id);
     if ($info_product['Volume_constraint'] == 0)
         $info_product['Volume_constraint'] = $textbotlang['users']['status']['Unlimited'];
-    $price_disp = number_format(intval($info_product['price_product']), 0);
+    // نسخه 2.6.114: تخفیف وفاداری در پیشفاکتور خرید (بدون کد تخفیف دستی)
+    $__buy_price_loy = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, intval($info_product['price_product'])) : intval($info_product['price_product']);
+    $price_disp = number_format($__buy_price_loy, 0);
     $bal_disp = number_format(intval($user['Balance']), 0);
-    $textin = sprintf($textbotlang['users']['buy']['invoicebuy'], $username_ac, $info_product['name_product'], $info_product['Service_time'], $price_disp, botVolLabel($info_product['Volume_constraint']), $bal_disp, botPricePerGbText($info_product['price_product'], $info_product['Volume_constraint'], "\n") . botInvoiceBalanceLine($info_product['price_product'], $user['Balance']));
+    $textin = sprintf($textbotlang['users']['buy']['invoicebuy'], $username_ac, $info_product['name_product'], $info_product['Service_time'], $price_disp, botVolLabel($info_product['Volume_constraint']), $bal_disp, botPricePerGbText($__buy_price_loy, $info_product['Volume_constraint'], "\n") . botInvoiceBalanceLine($__buy_price_loy, $user['Balance']));
     // پیش‌فاکتور جایگزین همان پیام یوزرنیم (نه پیام جدید)
     if ($edit_mid > 0) {
         Editmessagetext($from_id, $edit_mid, $textin, $payment);
@@ -3866,7 +3868,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     if ($datain == "confirmandgetserviceDiscount") {
         $priceproduct = $partsdic[2];
     } else {
-        $priceproduct = $info_product['price_product'];
+        // نسخه 2.6.114: تخفیف وفاداری در تایید نهایی خرید (بدون کد تخفیف دستی)
+        $priceproduct = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, intval($info_product['price_product'])) : $info_product['price_product'];
     }
     if ($priceproduct > $user['Balance']) {
         // واریز خاموش باشد → فقط پیام بسته بودن، بدون ساخت فاکتور unpaid
@@ -4005,6 +4008,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     $sql = "INSERT IGNORE INTO invoice (id_user, id_invoice, username, time_sell, Service_location, name_product, price_product, Volume, Service_time, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     $Status = "active";
+    // نسخه 2.6.114: فاکتور باید مبلغ واقعا کسرشده (با تخفیف وفاداری/کد) را ثبت کند، نه قیمت خام محصول
+    $__inv_price_final = intval($__buy_deducted);
     $stmt = $pdo->prepare($sql);
     $stmt->bindParam(1, $from_id);
     $stmt->bindParam(2, $randomString);
@@ -4012,7 +4017,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     $stmt->bindParam(4, $date);
     $stmt->bindParam(5, $user['Processing_value'], PDO::PARAM_STR);
     $stmt->bindParam(6, $info_product['name_product'], PDO::PARAM_STR);
-    $stmt->bindParam(7, $info_product['price_product']);
+    $stmt->bindParam(7, $__inv_price_final);
     $stmt->bindParam(8, $info_product['Volume_constraint']);
     $stmt->bindParam(9, $info_product['Service_time']);
     $stmt->bindParam(10, $Status);
@@ -4361,6 +4366,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     sendmessage($from_id, $textbotlang['users']['Discount']['correctcode'], $keyboard, 'HTML');
     step('payment', $from_id);
+    // نسخه 2.6.114: تخفیف وفاداری قبل از کد تخفیف دستی اعمال میشود (هر دو روی هم اعمال میشوند)
+    $info_product['price_product'] = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, intval($info_product['price_product'])) : $info_product['price_product'];
     $result = ($SellDiscountlimit['price'] / 100) * $info_product['price_product'];
 
     $info_product['price_product'] = $info_product['price_product'] - $result;
