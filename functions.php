@@ -5198,10 +5198,13 @@ function buildFinanceKeyboard()
         [
             ['text' => $textbotlang['Admin']['balance_pkg']['menu'] ?? '🎁 پکیج افزایش موجودی', 'callback_data' => 'balance_packages_settings'],
         ],
-        [
-            ['text' => '🎖 مشتری وفادار', 'callback_data' => 'loyalty_settings'],
-        ],
     ];
+    // نسخه 2.6.110: دکمه مشتری وفادار فقط وقتی از صفحه «قابلیتها» روشن شده باشد نمایش داده شود
+    if (function_exists('isLoyaltyEnabled') && isLoyaltyEnabled()) {
+        $rows[] = [
+            ['text' => '🎖 مشتری وفادار', 'callback_data' => 'loyalty_settings'],
+        ];
+    }
     // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
     $__wr = function_exists('botCountWaitingReceipts') ? botCountWaitingReceipts() : 0;
     $rows[] = [['text' => '🧾 رسیدهای در انتظار' . ($__wr > 0 ? " ({$__wr})" : ''), 'callback_data' => 'fin_rcpt']];
