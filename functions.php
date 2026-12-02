@@ -3189,7 +3189,7 @@ function getUserLoyaltyDiscountPercent($uid)
     if (empty($tiers)) {
         return 0.0;
     }
-    $active = function_exists('countUserActiveServices') ? intval(countUserActiveServices($uid)) : 0;
+    $active = function_exists('countUserTrulyActiveServices') ? intval(countUserTrulyActiveServices($uid)) : 0;
     $percent = 0.0;
     foreach ($tiers as $t) {
         if ($active >= $t['min_services']) {
@@ -3258,7 +3258,7 @@ function getUserLoyaltyTierInfo($uid)
     if (empty($tiers)) {
         return null;
     }
-    $active = function_exists('countUserActiveServices') ? intval(countUserActiveServices($uid)) : 0;
+    $active = function_exists('countUserTrulyActiveServices') ? intval(countUserTrulyActiveServices($uid)) : 0;
     $matchIndex = -1;
     foreach ($tiers as $i => $t) {
         if ($active >= $t['min_services']) {
@@ -3559,6 +3559,26 @@ function countUserActiveServices($user_id)
         } catch (Throwable $e2) {
             return 0;
         }
+    }
+}
+
+/**
+ * نسخه 2.6.111: فقط سرویسهایی که واقعاً فعال (status = 'active') هستند - بدون end_of_time/end_of_volume/sendedwarn
+ * مخصوص معیار سطح وفاداری - از countUserActiveServices جدا است تا روی 9 مصرفکنندهٔ دیگر آن اثر نگذارد.
+ */
+function countUserTrulyActiveServices($user_id)
+{
+    global $pdo;
+    $user_id = intval($user_id);
+    if ($user_id <= 0) {
+        return 0;
+    }
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM invoice WHERE id_user = ? AND (status = 'active' OR Status = 'active')");
+        $st->execute([$user_id]);
+        return intval($st->fetchColumn());
+    } catch (Throwable $e) {
+        return 0;
     }
 }
 
