@@ -2101,7 +2101,8 @@ function DirectPayment($order_id)
             sendmessage($uid, "✅ مبلغ " . number_format($credit_amount) . " تومان به کیف پول واریز شد.\n⚠️ تمدید خودکار انجام نشد؛ از «سرویس‌های من» دوباره تمدید کنید.", null, 'HTML');
             return;
         }
-        $price_ext = intval($product['price_product']);
+        // نسخه 2.6.120: تخفیف وفاداری در تمدید بعد از افزایش موجودی (قبلا کلا نادیده گرفته میشد)
+        $price_ext = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid, intval($product['price_product'])) : intval($product['price_product']);
         // نسخه 2.6.7: کد تخفیف تمدید که قبل از پرداخت ثبت شده بود
         $__xd_code = strval($steppay[4] ?? '');
         $__xd_used = false;
@@ -3284,14 +3285,16 @@ function getUserLoyaltyTierInfo($uid)
 }
 
 /** خط «سطح شما: ...» برای صفحه مشخصات کاربری - خالی اگر قابلیت خاموش یا کاربر واجد شرایط نباشد */
-function botLoyaltyAccountLine($uid)
+function botLoyaltyAccountLine($uid, $forAdmin = false)
 {
     $info = getUserLoyaltyTierInfo($uid);
     if ($info === null) {
         return '';
     }
     $pct_s = rtrim(rtrim(number_format($info['percent'], 2, '.', ''), '0'), '.');
-    return "\n\n🎖 سطح وفاداری شما: <b>{$info['label']}</b> ({$pct_s}٪ تخفیف)";
+    // نسخه 2.6.121: در گزارشهای ادمین/کانال «سطح وفاداری کاربر» نوشته شود، نه «سطح وفاداری شما»
+    $__who = $forAdmin ? 'کاربر' : 'شما';
+    return "\n\n🎖 سطح وفاداری {$__who}: <b>{$info['label']}</b> ({$pct_s}٪ تخفیف)";
 }
 
 /** خط «سطح شما: X - Y% تخفیف داری» برای صفحه خرید/تمدید - خالی اگر قابلیت خاموش یا کاربر واجد شرایط نباشد */

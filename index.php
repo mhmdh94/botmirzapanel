@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.119";
+$version = "2.6.121";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4301,7 +4301,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     $price_fmt = number_format(intval($priceproduct));
     $active_svc_buy = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
     // نسخه 2.6.118: خط سطح وفاداری زیر سرویس فعال در گزارش کانال خرید جدید (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
-    $__loy_line_buy_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id) : '';
+    $__loy_line_buy_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
     $text_report = sprintf($textbotlang['users']['Report']['reportbuy'], $username_ac, $price_fmt, $info_product['Volume_constraint'], $from_id, $username, $active_svc_buy . $__loy_line_buy_rpt, $user['Processing_value'], $bal_after_fmt);
     // نسخه 2.6.62: کد تخفیف و مبلغ پرداختی در همان گزارش خرید
     if (!empty($__buy_dc_code) && function_exists('botReceiptDiscountLine')) {
@@ -4842,7 +4842,7 @@ if ($datain == "cart_to_offline" || $datain == "iranpay" || $datain == "sheba_of
     }
     $active_svc = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
     // نسخه 2.6.116: خط سطح وفاداری زیر سرویس فعال در رسید واریزی (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
-    $__loy_line_rcpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id) : '';
+    $__loy_line_rcpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
     $textsendrasid = sprintf($textbotlang['users']['moeny']['cartresid'], $Processing_value, $from_id, $randomString, $username, $active_svc . $__loy_line_rcpt, $pay_note);
     $__adm_photo = [
         'photo' => $photoid,
