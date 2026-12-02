@@ -3907,7 +3907,8 @@ function buildAdminShopSectionText()
         . "🔑 اکانت تست: <b>" . ($ut_on ? '✅ روشن' : '❌ خاموش') . "</b>\n"
         . botFeaturedProductLine()
         . (function_exists('botBestSellerLine') ? botBestSellerLine() : '')
-        . (function_exists('botWorstSellerLine') ? botWorstSellerLine() : '') . "\n"
+        . (function_exists('botWorstSellerLine') ? botWorstSellerLine() : '')
+        . (function_exists('botBalancePackageHintLine') ? botBalancePackageHintLine() : '') . "\n"
         . "یک بخش را انتخاب کنید:";
 }
 
@@ -9853,6 +9854,16 @@ function botFeaturedProductLine()
         return "⭐ محصول پیشنهادی: ⚠️ محصول حذف شده\n";
     }
     return "⭐ محصول پیشنهادی: <b>" . htmlspecialchars(strval($p['name_product'] ?? ''), ENT_QUOTES, 'UTF-8') . "</b>\n";
+}
+
+/** نسخه 2.6.103: راهنمای پکیج تخفیف شارژ کیف پول - فقط اگر حداقل یک پکیج فعال تعریف شده باشد */
+function botBalancePackageHintLine()
+{
+    $list = function_exists('getBalancePackages') ? getBalancePackages() : [];
+    if (!is_array($list) || empty($list)) {
+        return '';
+    }
+    return "💡 برای تخفیف، پکیج شارژ کیف پول تهیه کنید\n";
 }
 
 /** نسخه 2.6.75: خط پرفروشترین ۳۰ روز اخیر در صفحه فروشگاه (زیر محصول پیشنهادی) */
