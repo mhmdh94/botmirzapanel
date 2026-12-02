@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 #--------------[ text section users ]--------------#
 $textbotlang =[];
 $textbotlang['users']['channel']['link'] = "تنظیم نشده";
@@ -199,19 +199,19 @@ $textbotlang['users']['buy']['errorInCreate'] = "⚠️ <b>خطا در ساخت 
 
 🆔 کاربر: <code>%s</code>
 👤 @%s";
-$textbotlang['users']['buy']['createservicetest'] = "✅ <b>سرویس آزمایشی شما آماده است</b>
+$textbotlang['users']['buy']['createservicetest'] = "✅ <b>اشتراک تست شما آماده است</b>
 
 👤 نام کاربری: <code>%s</code>
 
 📎 لینک اتصال را در برنامهٔ <b>Happ</b> (پیشنهادی) وارد کنید:
 <code>%s</code>
 <code>%s</code>";
-$textbotlang['users']['buy']['createservicewg'] = "✅ <b>سرویس آزمایشی شما آماده است</b>
+$textbotlang['users']['buy']['createservicewg'] = "✅ <b>اشتراک تست شما آماده است</b>
 
 👤 نام کاربری: <code>%s</code>
 
 📚 راهنمای اتصال را از دکمه زیر ببینید.";
-$textbotlang['users']['buy']['createservice_mikrotik_test'] = "✅ <b>سرویس آزمایشی شما آماده است</b>
+$textbotlang['users']['buy']['createservice_mikrotik_test'] = "✅ <b>اشتراک تست شما آماده است</b>
 
 👤 نام کاربری: <code>%s</code>
 🔑 رمز: <code>%s</code>
@@ -278,7 +278,7 @@ $textbotlang['users']['category']['error'] = "⚠️ <b>خرید کامل نشد
 
 $textbotlang['users']['changetext']['set_start_text'] = "تنظیم متن شروع";
 $textbotlang['users']['changetext']['purchased_service_button'] = "متن دکمهٔ «سرویس‌های من»";
-$textbotlang['users']['changetext']['test_account_button'] = "متن دکمهٔ «سرویس آزمایشی»";
+$textbotlang['users']['changetext']['test_account_button'] = "متن دکمهٔ «اشتراک تست»";
 $textbotlang['users']['changetext']['faq_button'] = "متن دکمهٔ «سؤالات متداول»";
 $textbotlang['users']['changetext']['tutorial_button'] = "متن دکمه 📚 آموزش";
 $textbotlang['users']['changetext']['support_button'] = "متن دکمه ☎️ پشتیبانی";
@@ -317,16 +317,16 @@ $textbotlang['users']['Extra_volume']['invoiceExtraVolume'] = "🧾 <b>پیش‌
 
 
 
-$textbotlang['users']['usertest']['limitwarning'] = "ℹ️ <b>سرویس آزمایشی شما قبلاً ساخته شده است</b>
+$textbotlang['users']['usertest']['limitwarning'] = "ℹ️ <b>اشتراک تست شما قبلاً ساخته شده است</b>
 
 برای ادامهٔ استفاده، اشتراک تهیه کنید 👇";
-$textbotlang['users']['usertest']['errorcreat'] = "⚠️ <b>ساخت سرویس آزمایشی انجام نشد</b>
+$textbotlang['users']['usertest']['errorcreat'] = "⚠️ <b>ساخت اشتراک تست انجام نشد</b>
 
 لطفاً دوباره تلاش کنید یا با پشتیبانی در ارتباط باشید.";
 $textbotlang['users']['usertest']['iduser'] = "آیدی عددی کاربر";
 $textbotlang['users']['usertest']['phonenumber'] = "شماره تلفن کاربر";
 $textbotlang['users']['usertest']['namepanel'] = "نام پنل";
-$textbotlang['users']['usertest']['usertestbtn'] = "🔑 سرویس آزمایشی";
+$textbotlang['users']['usertest']['usertestbtn'] = "🔑 اشتراک تست";
 
 
 
@@ -715,7 +715,7 @@ $textbotlang['users']['closelist'] = "❌ بستن لیست";
 
 
 $textbotlang['users']['cron']['textbuy'] = "🛍 خرید اشتراک";
-$textbotlang['users']['cron']['crontest'] = "⏰ سرویس آزمایشی شما (<code>%s</code>) به پایان رسید.
+$textbotlang['users']['cron']['crontest'] = "⏰ اشتراک تست شما (<code>%s</code>) به پایان رسید.
 
 در صورت تمایل می‌توانید از دکمه زیر سرویس اختصاصی تهیه کنید.";
 $textbotlang['users']['cron']['cronday'] = "⏰ سرویس <code>%s</code>
@@ -865,7 +865,7 @@ $textbotlang['Admin']['Statistics']['info'] = "📊 <b>آمار ربات</b>
 
 📦 سرویس فعال: <code>%s</code>
 ⏳ انقضا تا ۳ روز آینده: <code>%s</code>
-🧪 سرویس آزمایشی: <code>%s</code>
+🧪 اشتراک تست: <code>%s</code>
 🖥 پنل‌ها: <code>%s</code>";
 
 
@@ -884,16 +884,16 @@ $textbotlang['Admin']['manageadmin']['showlist'] = "👨‍🔧 آیدی عدد�
 
 
 $textbotlang['Admin']['manageusertest']['getidlimit'] = " ⚜️ آیدی عددی کاربر را ارسال کنید
-توضیحات: در این بخش می‌توانید محدودیت ساخت سرویس آزمایشی را برای کاربر تغییر دهید. به‌طور پیش‌فرض محدودیت ساخت عدد 1 است.";
+توضیحات: در این بخش می‌توانید محدودیت ساخت اشتراک تست را برای کاربر تغییر دهید. به‌طور پیش‌فرض محدودیت ساخت عدد 1 است.";
 $textbotlang['Admin']['getlimitusertest']['getid'] = "شناسهٔ کاربر دریافت شد. تعداد سرویس‌های آزمایشی مجاز را وارد کنید:";
 $textbotlang['Admin']['getlimitusertest']['setlimit'] = "محدودیت برای کاربر تنظیم گردید.";
-$textbotlang['Admin']['getlimitusertest']['limitall'] = "📌 <b>تعداد ساخت سرویس آزمایشی را وارد نمایید</b>";
-$textbotlang['Admin']['getlimitusertest']['setlimitall'] = "سهمیهٔ سرویس آزمایشی برای همهٔ کاربران تنظیم شد.";
-$textbotlang['Admin']['getlimitusertest']['setlimitallbtn'] = "➕ محدودیت ساخت سرویس آزمایشی برای همه";
-$textbotlang['Admin']['getlimitusertest']['setlimitbtn'] = "➕ محدودیت ساخت سرویس آزمایشی";
+$textbotlang['Admin']['getlimitusertest']['limitall'] = "📌 <b>تعداد ساخت اشتراک تست را وارد نمایید</b>";
+$textbotlang['Admin']['getlimitusertest']['setlimitall'] = "سهمیهٔ اشتراک تست برای همهٔ کاربران تنظیم شد.";
+$textbotlang['Admin']['getlimitusertest']['setlimitallbtn'] = "➕ محدودیت ساخت اشتراک تست برای همه";
+$textbotlang['Admin']['getlimitusertest']['setlimitbtn'] = "➕ محدودیت ساخت اشتراک تست";
 
 $textbotlang['Admin']['sumuser'] = "👤 تعداد کاربران";
-$textbotlang['Admin']['sumusertest'] = "🖥 مجموع سرویس آزمایشی";
+$textbotlang['Admin']['sumusertest'] = "🖥 مجموع اشتراک تست";
 $textbotlang['Admin']['phpversion'] = "👨‍💻 نسخه php هاست";
 $textbotlang['Admin']['pingbot'] = "🚀 پینگ ربات";
 $textbotlang['Admin']['sellservices'] = "🛍 فروش کل ";
@@ -991,8 +991,8 @@ $textbotlang['Admin']['managepanel']['showpanelbtn'] = "👁‍🗨 وضعیت �
 $textbotlang['Admin']['managepanel']['mikrotik'] = "❌ <b>نکات</b>
 
 ۱ - به مدیریت پنل > نام گروه رفته و نام گروهی که می‌خواهید بسته از آن ساخته شود را ارسال کنید.";
-$textbotlang['Admin']['managepanel']['showpaneltestbtn'] = "🎁 وضعیت سرویس آزمایشی";
-$textbotlang['Admin']['managepanel']['showpaneltestdec'] = "📌 در این بخش مشخص می‌کنید که پنل برای ساخت سرویس آزمایشی کاربران در دسترس باشد یا نه. برای فعال‌کردن این گزینه، نمایش پنل در بخش خرید را خاموش کنید.";
+$textbotlang['Admin']['managepanel']['showpaneltestbtn'] = "🎁 وضعیت اشتراک تست";
+$textbotlang['Admin']['managepanel']['showpaneltestdec'] = "📌 در این بخش مشخص می‌کنید که پنل برای ساخت اشتراک تست کاربران در دسترس باشد یا نه. برای فعال‌کردن این گزینه، نمایش پنل در بخش خرید را خاموش کنید.";
 $textbotlang['Admin']['managepanel']['showpaneldec'] = "📌 در این بخش مشخص می‌کنید که پنل در فهرست خرید کاربران نمایش داده شود یا نه.";
 $textbotlang['Admin']['managepanel']['offpanel'] = "📌 <b>خاموش گردید</b>";
 $textbotlang['Admin']['managepanel']['onpanel'] = "📌 <b>روشن گردید</b>";
@@ -1195,7 +1195,7 @@ $textbotlang['Admin']['systemsms']['sendedmessagetouser'] = "📩 یک پیام 
 
 $textbotlang['Admin']['changetext']['textstart'] = "تنظیم متن شروع";
 $textbotlang['Admin']['changetext']['text_Purchased_services'] = "متن دکمهٔ «سرویس‌های من»";
-$textbotlang['Admin']['changetext']['text_usertest'] = "متن دکمهٔ «سرویس آزمایشی»";
+$textbotlang['Admin']['changetext']['text_usertest'] = "متن دکمهٔ «اشتراک تست»";
 $textbotlang['Admin']['changetext']['text_help'] = "متن دکمه 📚 آموزش";
 $textbotlang['Admin']['changetext']['text_support'] = "متن دکمه ☎️ پشتیبانی";
 $textbotlang['Admin']['changetext']['text_fq'] = "متن دکمهٔ «سؤالات متداول»";
@@ -1336,20 +1336,20 @@ $textbotlang['Admin']['Payment']['Reasonrejecting'] = "دلیل رد پرداخ�
 $textbotlang['Admin']['Payment']['Rejected'] = "⭕️ پرداخت با موفقیت رد گردید و به کاربر پیام ارسال شد";
 
 
-$textbotlang['Admin']['Usertest']['settimeusertest'] = "⏳ زمان سرویس آزمایشی";
-$textbotlang['Admin']['Usertest']['setvolumeusertest'] = "💾 حجم سرویس آزمایشی";
-$textbotlang['Admin']['Usertest']['sendtimeusertest'] = "🕰 <b>مدت زمان سرویس آزمایشی را ارسال کنید</b>
+$textbotlang['Admin']['Usertest']['settimeusertest'] = "⏳ زمان اشتراک تست";
+$textbotlang['Admin']['Usertest']['setvolumeusertest'] = "💾 حجم اشتراک تست";
+$textbotlang['Admin']['Usertest']['sendtimeusertest'] = "🕰 <b>مدت زمان اشتراک تست را ارسال کنید</b>
 
 زمان فعلی: %s ساعت
 ⚠️ زمان بر حسب ساعت است.";
-$textbotlang['Admin']['Usertest']['sendvoluemusertest'] = "✍️ <b>حجم سرویس آزمایشی را ارسال کنید</b>
+$textbotlang['Admin']['Usertest']['sendvoluemusertest'] = "✍️ <b>حجم اشتراک تست را ارسال کنید</b>
 
 حجم فعلی: %s مگابایت
 ⚠️ حجم بر حسب مگابایت است.";
-$textbotlang['Admin']['Usertest']['TimeUpdated'] = "✅ زمان سرویس آزمایشی به‌روزرسانی شد";
-$textbotlang['Admin']['Usertest']['VolumeUpdated'] = "✅ حجم سرویس آزمایشی به‌روزرسانی شد";
+$textbotlang['Admin']['Usertest']['TimeUpdated'] = "✅ زمان اشتراک تست به‌روزرسانی شد";
+$textbotlang['Admin']['Usertest']['VolumeUpdated'] = "✅ حجم اشتراک تست به‌روزرسانی شد";
 $textbotlang['Admin']['Usertest']['reset_all_limits'] = "♻️ ریست محدودیت تست همه کاربران";
-$textbotlang['Admin']['Usertest']['reset_all_limits_ok'] = "✅ محدودیت سرویس آزمایشی همه کاربران به مقدار پیش‌فرض ریست شد.\nعدد اعمال‌شده: <code>%s</code>";
+$textbotlang['Admin']['Usertest']['reset_all_limits_ok'] = "✅ محدودیت اشتراک تست همه کاربران به مقدار پیش‌فرض ریست شد.\nعدد اعمال‌شده: <code>%s</code>";
 
 
 $textbotlang['Admin']['Balance']['PriceBalance'] = "⬆️ <b>افزایش موجودی کاربر</b>
@@ -1506,7 +1506,7 @@ $textbotlang['Admin']['cron']['active_manual'] = "📝 تابع shell_exec غی�
 
 دستورهای موردنیاز را اضافه کنید:
 
-• سرویس آزمایشی: حذف پس از پایان حجم یا مدت
+• اشتراک تست: حذف پس از پایان حجم یا مدت
 
 <blockquote>%s</blockquote>
 
@@ -1581,7 +1581,7 @@ $textbotlang['Admin']['Report']['NotifRemoveByUser'] = "🗑 <b>حذف توسط 
 🔑 کانفیگ: <code>%s</code>
 🆔 کاربر: <code>%s</code>
 📍 پنل: %s";
-$textbotlang['Admin']['Report']['ReportTestCreate'] = "🧪 <b>سرویس آزمایشی</b>
+$textbotlang['Admin']['Report']['ReportTestCreate'] = "🧪 <b>اشتراک تست</b>
 
 🆔 <code>%s</code>
 👤 @%s
@@ -1828,7 +1828,7 @@ $textbotlang['Admin']['smartcron']['cmd'] = "برای فعال‌سازی روی
 <code>*/30 * * * * curl -s https://%s/cron/smart_cron.php >/dev/null 2>&1</code>
 
 کرون‌های قدیمی volume/time/remove را می‌توانید غیرفعال کنید.";
-$textbotlang['Admin']['smartcron']['reset_test_ok'] = "✅ محدودیت سرویس آزمایشی برای همه کاربران به مقدار پیش‌فرض ریست شد.";
+$textbotlang['Admin']['smartcron']['reset_test_ok'] = "✅ محدودیت اشتراک تست برای همه کاربران به مقدار پیش‌فرض ریست شد.";
 $textbotlang['Admin']['smartcron']['set_vol'] = "درصدهای اخطار حجم را با کاما بفرستید (مثلاً 90,95,99):";
 $textbotlang['Admin']['smartcron']['set_time'] = "❌ <b>روزهای اخطار زمان را با کاما بفرستید (مثلاً 7,3,1)</b>";
 $textbotlang['Admin']['smartcron']['saved'] = "✅ ذخیره شد.";
@@ -1846,7 +1846,7 @@ $textbotlang['users']['cron']['emergency_btn'] = "🆘 تمدید اضطراری
 $textbotlang['users']['cron']['emergency_ok'] = "✅ تمدید اضطراری برای <code>%s</code> فعال شد.
 ⏱ 1 روز و 📦 1 گیگ به سرویس اضافه شد.
 این امکان فقط یک‌بار برای هر سرویس قابل استفاده است.";
-$textbotlang['users']['cron']['test_followup'] = "🧪 <b>سرویس آزمایشی شما تمام شد</b>
+$textbotlang['users']['cron']['test_followup'] = "🧪 <b>اشتراک تست شما تمام شد</b>
 
 امیدواریم از کیفیت سرویس راضی بوده باشید.
 اگر خواستید ادامه دهید، همین حالا می‌توانید اشتراک بگیرید 👇";
@@ -1866,7 +1866,7 @@ $textbotlang['Admin']['ManageUser']['cart_auto_status_off'] = "❌ غیرفعا�
 // ---- Feature toggles (fork) ----
 $textbotlang['Admin']['Status']['force_channel'] = "عضویت اجباری کانال";
 $textbotlang['Admin']['Status']['show_balance'] = "نمایش موجودی در منو";
-$textbotlang['Admin']['Status']['status_usertest'] = "متن دکمهٔ «سرویس آزمایشی»";
+$textbotlang['Admin']['Status']['status_usertest'] = "متن دکمهٔ «اشتراک تست»";
 $textbotlang['Admin']['Status']['status_extend'] = "امکان تمدید سرویس";
 $textbotlang['users']['extend']['disabled'] = "⛔️ تمدید سرویس فعلاً غیرفعال است.";
 $textbotlang['Admin']['Status']['status_buy'] = "امکان خرید اشتراک جدید";
@@ -1890,7 +1890,7 @@ $textbotlang['users']['sell']['tariff_disabled'] = "⛔️ <b>لیست تعرف�
 $textbotlang['users']['sell']['buy_disabled'] = "⛔️ <b>خرید اشتراک فعلاً غیرفعال است</b>
 
 لطفاً کمی بعد دوباره تلاش کنید یا با پشتیبانی تماس بگیرید.";
-$textbotlang['users']['usertest']['disabled'] = "⛔️ <b>ساخت سرویس آزمایشی فعلاً غیرفعال است</b>
+$textbotlang['users']['usertest']['disabled'] = "⛔️ <b>ساخت اشتراک تست فعلاً غیرفعال است</b>
 
 لطفاً بعداً دوباره سر بزنید.";
 $textbotlang['users']['balance_menu'] = "💰 موجودی کیف پول شما: %s تومان";
