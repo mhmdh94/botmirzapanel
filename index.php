@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.105";
+$version = "2.6.106";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -854,7 +854,7 @@ if ($text == "/new") {
                 return;
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : ''));
-            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername']);
+            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -1930,7 +1930,9 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     while ($result = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $cb = "serviceextendselect_" . $result['code_product'];
         $name = strval($result['name_product'] ?? '');
-        $price = number_format(intval($result['price_product'] ?? 0)) . ' تومان';
+        $__ext_base_price = intval($result['price_product'] ?? 0);
+        $__ext_final_price = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__ext_base_price) : $__ext_base_price;
+        $price = number_format($__ext_final_price) . ' تومان';
         // نسخه 2.5.3: محصول پیشنهادی در لیست تمدید (ستاره + دکمه سبز)
         $__b2 = ['text' => $name, 'callback_data' => $cb];
         if (function_exists('botFeaturedProductCode') && botFeaturedProductCode() !== '' && botFeaturedProductCode() === strval($result['code_product'] ?? '')) {
@@ -1984,7 +1986,9 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     }
     $__ext_rows[] = [['text' => $textbotlang['users']['backhome'], 'callback_data' => "backuser"]];
     $keyboardextend = json_encode(['inline_keyboard' => $__ext_rows]);
-    $textextend = sprintf($textbotlang['users']['extend']['invoicExtend'], $nameloc['username'], $product['name_product'], number_format(intval($product['price_product'])), $product['Service_time'], botVolLabel($product['Volume_constraint']), botPricePerGbText($product['price_product'], $product['Volume_constraint'], '', "\n"));
+    $__ext_inv_base = intval($product['price_product']);
+    $__ext_inv_final = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__ext_inv_base) : $__ext_inv_base;
+    $textextend = sprintf($textbotlang['users']['extend']['invoicExtend'], $nameloc['username'], $product['name_product'], number_format($__ext_inv_final), $product['Service_time'], botVolLabel($product['Volume_constraint']), botPricePerGbText($__ext_inv_final, $product['Volume_constraint'], '', "\n"));
     Editmessagetext($from_id, $message_id, $textextend, $keyboardextend);
 } elseif (is_string($datain) && preg_match('/^extdc_(\w+)$/', $datain, $dataget)) {
     // نسخه 2.6.7: کد تخفیف در تمدید
@@ -2045,6 +2049,8 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         return;
     }
     $__orig = intval($product['price_product']);
+    // نسخه 2.6.106: تخفیف وفاداری قبل از کد تخفیف دستی اعمال میشود (هر دو روی هم اعمال میشوند)
+    $__orig = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__orig) : $__orig;
     $__pct = floatval($__xd['price'] ?? 0);
     $__new = max(0, intval(round($__orig - ($__pct / 100) * $__orig)));
     update("user", "Processing_value_four", "extdis|" . $__xd_code . "|" . $codeproduct . "|" . $__new . "|" . $nameloc['username'], "id", $from_id);
@@ -2126,6 +2132,8 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     @fflush($__lock_fp);
 
     $__price_ext = intval($product['price_product']);
+    // نسخه 2.6.106: تخفیف وفاداری در تمدید (فقط وقتی کد تخفیف دستی رزروشده در کار نباشد - آن مسیر قیمت خودش را جدا دارد)
+    $__price_ext = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__price_ext) : $__price_ext;
     // نسخه 2.6.7: کد تخفیف تمدید (رزرو اتمیک ظرفیت کد)
     $__ext_dc = '';
     $__ext_dc_carry = '';
@@ -3656,7 +3664,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                 return;
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : ''));
-            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername']);
+            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -3694,7 +3702,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'HTML');
         return;
     }
-    Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid));
+    Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
     update("user", "Processing_value", $location['name_panel'], "id", $from_id);
 } elseif (preg_match('/^location_(.*)/', $datain, $dataget)) {
     $locationid = $dataget[1];
@@ -3707,7 +3715,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
             return;
         }
-        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername']));
+        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], null, $from_id));
     } else {
         $emptycategory = select("category", "*", null, null, "count");
         if ($emptycategory == 0) {

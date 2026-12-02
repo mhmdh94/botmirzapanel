@@ -621,7 +621,7 @@ function KeyboardCategorybuy($callback_data, $location)
     ];
     return json_encode($list_category);
 }
-function KeyboardProduct($location, $backdata, $MethodUsername, $categoryid = null)
+function KeyboardProduct($location, $backdata, $MethodUsername, $categoryid = null, $uid_for_discount = 0)
 {
     global $pdo, $textbotlang;
     $query = "SELECT * FROM product WHERE (Location = :location OR Location = '/all') " . (function_exists('botProductVisibleSql') ? botProductVisibleSql() : '');
@@ -660,7 +660,12 @@ function KeyboardProduct($location, $backdata, $MethodUsername, $categoryid = nu
         if (function_exists('botBestSellerName') && botBestSellerName() !== '' && botBestSellerName() === strval($result['name_product'] ?? '')) {
             $name = '🔥 ' . $name;
         }
-        $price = number_format(intval($result['price_product'] ?? 0)) . ' تومان';
+        $__base_price = intval($result['price_product'] ?? 0);
+        $__final_price = (function_exists('applyLoyaltyDiscount') && $uid_for_discount > 0) ? applyLoyaltyDiscount($uid_for_discount, $__base_price) : $__base_price;
+        $price = number_format($__final_price) . ' تومان';
+        if ($__final_price < $__base_price) {
+            $price = '🏆 ' . $price;
+        }
         // دو ستون: نام محصول + قیمت — هر دو همان callback انتخاب محصول
         $__b1 = ['text' => $price, 'callback_data' => $cb];
         $__b2 = ['text' => $name, 'callback_data' => $cb];

@@ -3102,6 +3102,121 @@ function channel($id_channel)
 
 
 /** پکیج‌های افزایش موجودی: [{id, amount, discount, title}] */
+/** نسخه 2.6.106: قابلیت مشتری وفادار - تخفیف خودکار بر اساس تعداد سرویس فعال کاربر (پیشفرض خاموش) */
+function ensureLoyaltySettings()
+{
+    ensurePaySetting('loyalty_enabled', '0');
+    ensurePaySetting('loyalty_tiers', json_encode([
+        ['min_services' => 25, 'percent' => 5],
+        ['min_services' => 50, 'percent' => 10],
+        ['min_services' => 100, 'percent' => 15],
+    ], JSON_UNESCAPED_UNICODE));
+}
+
+function isLoyaltyEnabled()
+{
+    ensureLoyaltySettings();
+    return strval(getPaySettingValue('loyalty_enabled', '0')) === '1';
+}
+
+/** لیست سطوح وفاداری: هرکدام {min_services, percent} - مرتبشده صعودی بر اساس min_services */
+function getLoyaltyTiers()
+{
+    ensureLoyaltySettings();
+    $raw = getPaySettingValue('loyalty_tiers', '[]');
+    $list = json_decode($raw, true);
+    if (!is_array($list)) {
+        return [];
+    }
+    $out = [];
+    foreach ($list as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $min = intval($row['min_services'] ?? 0);
+        $pct = floatval($row['percent'] ?? 0);
+        if ($min <= 0 || $pct <= 0) {
+            continue;
+        }
+        if ($pct > 90) {
+            $pct = 90;
+        }
+        $out[] = ['min_services' => $min, 'percent' => $pct];
+    }
+    usort($out, function ($a, $b) {
+        return $a['min_services'] <=> $b['min_services'];
+    });
+    return $out;
+}
+
+function saveLoyaltyTiers(array $tiers)
+{
+    $clean = [];
+    foreach ($tiers as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $min = intval($row['min_services'] ?? 0);
+        $pct = floatval($row['percent'] ?? 0);
+        if ($min <= 0 || $pct <= 0) {
+            continue;
+        }
+        if ($pct > 90) {
+            $pct = 90;
+        }
+        $clean[] = ['min_services' => $min, 'percent' => $pct];
+    }
+    usort($clean, function ($a, $b) {
+        return $a['min_services'] <=> $b['min_services'];
+    });
+    update("PaySetting", "ValuePay", json_encode($clean, JSON_UNESCAPED_UNICODE), "NamePay", "loyalty_tiers");
+}
+
+/**
+ * درصد تخفیف وفاداری کاربر (0 اگر قابلیت خاموش است یا واجد شرایط هیچ سطحی نیست).
+ * بالاترین سطحی که کاربر واجد شرایطش است انتخاب میشود (نه جمع همه سطوح).
+ */
+function getUserLoyaltyDiscountPercent($uid)
+{
+    if (!isLoyaltyEnabled()) {
+        return 0.0;
+    }
+    $uid = intval($uid);
+    if ($uid <= 0) {
+        return 0.0;
+    }
+    $tiers = getLoyaltyTiers();
+    if (empty($tiers)) {
+        return 0.0;
+    }
+    $active = function_exists('countUserActiveServices') ? intval(countUserActiveServices($uid)) : 0;
+    $percent = 0.0;
+    foreach ($tiers as $t) {
+        if ($active >= $t['min_services']) {
+            $percent = floatval($t['percent']); // چون tiers صعودی مرتب است، آخرین match بالاترین سطح است
+        }
+    }
+    return $percent;
+}
+
+/**
+ * قیمت را با تخفیف وفاداری کاربر محاسبه میکند (گرد به پایین به نزدیکترین عدد صحیح تومان).
+ * اگر قابلیت خاموش باشد یا کاربر واجد شرایط نباشد، همان قیمت اصلی برمیگردد.
+ */
+function applyLoyaltyDiscount($uid, $price)
+{
+    $price = intval($price);
+    if ($price <= 0) {
+        return $price;
+    }
+    $pct = getUserLoyaltyDiscountPercent($uid);
+    if ($pct <= 0) {
+        return $price;
+    }
+    $discounted = intval(floor($price * (1 - ($pct / 100))));
+    return max(0, $discounted);
+}
+
 function getBalancePackages()
 {
     ensurePaySetting('balance_packages', '[]');
