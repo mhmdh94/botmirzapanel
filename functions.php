@@ -3907,8 +3907,7 @@ function buildAdminShopSectionText()
         . "🔑 اکانت تست: <b>" . ($ut_on ? '✅ روشن' : '❌ خاموش') . "</b>\n"
         . botFeaturedProductLine()
         . (function_exists('botBestSellerLine') ? botBestSellerLine() : '')
-        . (function_exists('botWorstSellerLine') ? botWorstSellerLine() : '')
-        . (function_exists('botBalancePackageHintLine') ? botBalancePackageHintLine() : '') . "\n"
+        . (function_exists('botWorstSellerLine') ? botWorstSellerLine() : '') . "\n"
         . "یک بخش را انتخاب کنید:";
 }
 
