@@ -4914,6 +4914,12 @@ if ($text == $textbotlang['users']['status']['manageService']) {
         $valuenew = ($value == "1") ? "0" : "1";
         update("setting", "status_reseller_request", $valuenew);
 
+    } elseif ($type == "loyalty_enabled") {
+        // نسخه 2.6.108: قابلیت وفاداری در PaySetting ذخیره میشود نه ستون جدول setting
+        if (function_exists('ensureLoyaltySettings')) { ensureLoyaltySettings(); }
+        $valuenew = ($value == "1") ? "0" : "1";
+        update("PaySetting", "ValuePay", $valuenew, "NamePay", "loyalty_enabled");
+
     } elseif ($type == "Automatic_confirmation") {
         // سازگاری قدیمی — تنظیم اصلی در بخش مالی است
         $enable = ($value != "1");

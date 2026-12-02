@@ -9424,6 +9424,9 @@ function botFeatureGroups()
             ['status_reseller_panel', 'status_reseller_panel', '0', '🏢 پنل نمایندگان'],
             ['status_reseller_request', 'status_reseller_request', '0', '📝 درخواست نمایندگی'],
         ]],
+        ['🎖 وفاداری', [
+            ['loyalty_enabled', null, '0', '🎖 مشتری وفادار'],
+        ]],
     ];
 }
 
@@ -9454,7 +9457,13 @@ function botFeaturesPage()
             if ($f[0] === 'iran_number' && botFeatureValue($st, 'get_number', '0') !== '1') {
                 continue;
             }
-            $v = botFeatureValue($st, $f[1], $f[2]);
+            // نسخه 2.6.108: قابلیت وفاداری مقدارش را در PaySetting نگه میدارد نه ستون جدول setting
+            if ($f[1] === null) {
+                $v = function_exists('getPaySettingValue') ? strval(getPaySettingValue($f[0], $f[2])) : $f[2];
+                $v = ($v === '1') ? '1' : '0';
+            } else {
+                $v = botFeatureValue($st, $f[1], $f[2]);
+            }
             $rows[] = [
                 ['text' => ($v === '1' ? '✅ ' : '❌ ') . $f[3], 'callback_data' => "editstsuts-{$f[0]}-{$v}"],
             ];
@@ -9522,6 +9531,7 @@ function botFeatureInfo($type)
         'status_reseller_panel' => 'بخش پنل نمایندگان (فروش حجمی پنل).',
         'status_reseller_request' => 'امکان ثبت درخواست نمایندگی توسط کاربر.',
         'btncolor' => 'رنگی شدن دکمه‌ها (سبز: خرید/تمدید/تأیید، قرمز: حذف/انصراف/افزایش موجودی، آبی: تست/سرویس‌ها). اگر خاموش شود هیچ دکمه‌ای در ربات رنگی نمی‌شود.',
+        'loyalty_enabled' => 'تخفیف خودکار بر اساس تعداد سرویس فعال کاربر (۳ سطح قابل تنظیم). وقتی روشن شود، در خرید و تمدید اعمال و در مشخصات کاربری نمایش داده میشود. آستانهها و درصدها را از بخش مالی/وفاداری تنظیم کنید.',
     ];
     return $m[$type] ?? 'توضیحی ثبت نشده است.';
 }
