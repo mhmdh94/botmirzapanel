@@ -3199,6 +3199,71 @@ function getUserLoyaltyDiscountPercent($uid)
     return $percent;
 }
 
+/** نام + ایموجی سطح بر اساس ترتیب (۱م برنزی، ۲م نقرهای، ۳م طلایی، بعدی ویژه) - نسخه 2.6.107 */
+function botLoyaltyTierLabel($index)
+{
+    $labels = ['🥉 برنزی', '🥈 نقرهای', '🥇 طلایی'];
+    if ($index >= 0 && $index < count($labels)) {
+        return $labels[$index];
+    }
+    return '💎 ویژه';
+}
+
+/**
+ * اطلاعات سطح وفاداری فعلی کاربر: ['label' => '🥉 برنزی', 'percent' => 5.0] یا null
+ * اگر قابلیت خاموش باشد یا کاربر واجد شرایط هیچ سطحی نباشد null برمیگرداند.
+ */
+function getUserLoyaltyTierInfo($uid)
+{
+    if (!isLoyaltyEnabled()) {
+        return null;
+    }
+    $uid = intval($uid);
+    if ($uid <= 0) {
+        return null;
+    }
+    $tiers = getLoyaltyTiers();
+    if (empty($tiers)) {
+        return null;
+    }
+    $active = function_exists('countUserActiveServices') ? intval(countUserActiveServices($uid)) : 0;
+    $matchIndex = -1;
+    foreach ($tiers as $i => $t) {
+        if ($active >= $t['min_services']) {
+            $matchIndex = $i; // tiers صعودی مرتبند، آخرین match بالاترین سطح است
+        }
+    }
+    if ($matchIndex < 0) {
+        return null;
+    }
+    return [
+        'label' => botLoyaltyTierLabel($matchIndex),
+        'percent' => floatval($tiers[$matchIndex]['percent']),
+    ];
+}
+
+/** خط «سطح شما: ...» برای صفحه مشخصات کاربری - خالی اگر قابلیت خاموش یا کاربر واجد شرایط نباشد */
+function botLoyaltyAccountLine($uid)
+{
+    $info = getUserLoyaltyTierInfo($uid);
+    if ($info === null) {
+        return '';
+    }
+    $pct_s = rtrim(rtrim(number_format($info['percent'], 2, '.', ''), '0'), '.');
+    return "\n\n🎖 سطح وفاداری شما: <b>{$info['label']}</b> ({$pct_s}٪ تخفیف)";
+}
+
+/** خط «سطح شما: X - Y% تخفیف داری» برای صفحه خرید/تمدید - خالی اگر قابلیت خاموش یا کاربر واجد شرایط نباشد */
+function botLoyaltyBuyLine($uid)
+{
+    $info = getUserLoyaltyTierInfo($uid);
+    if ($info === null) {
+        return '';
+    }
+    $pct_s = rtrim(rtrim(number_format($info['percent'], 2, '.', ''), '0'), '.');
+    return "\n\n🎖 سطح شما: <b>{$info['label']}</b> — {$pct_s}٪ تخفیف داری";
+}
+
 /**
  * قیمت را با تخفیف وفاداری کاربر محاسبه میکند (گرد به پایین به نزدیکترین عدد صحیح تومان).
  * اگر قابلیت خاموش باشد یا کاربر واجد شرایط نباشد، همان قیمت اصلی برمیگردد.

@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.106";
+$version = "2.6.107";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -853,7 +853,7 @@ if ($text == "/new") {
                 sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], null, 'HTML');
                 return;
             }
-            $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : ''));
+            $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
@@ -3447,6 +3447,10 @@ if ($text == $datatextbot['text_account'] || (isset($setting['show_balance']) &&
     $aff_earn = number_format(function_exists('getAffiliatesEarned') ? getAffiliatesEarned($from_id) : 0);
     $Balanceuser = number_format($user['Balance'], 0);
     $text_account = sprintf($textbotlang['users']['account'], $first_name, $from_id, $Balanceuser, $countorder, $user['affiliatescount'], $aff_earn, $dateacc, $timeacc);
+    // نسخه 2.6.107: نمایش سطح وفاداری در مشخصات کاربری (فقط اگر قابلیت فعال و کاربر واجد شرایط باشد)
+    if (function_exists('botLoyaltyAccountLine')) {
+        $text_account .= botLoyaltyAccountLine($from_id);
+    }
     try {
         if (function_exists('isResellerFeatureEnabled') && isResellerFeatureEnabled()
             && function_exists('isUserPanelAdmin') && isUserPanelAdmin($from_id)) {
@@ -3623,6 +3627,10 @@ if ($datain == "user_tx_back") {
     $aff_earn = number_format(function_exists('getAffiliatesEarned') ? getAffiliatesEarned($from_id) : 0);
     $Balanceuser = number_format(intval($user['Balance'] ?? 0), 0);
     $text_account = sprintf($textbotlang['users']['account'], $first_name, $from_id, $Balanceuser, $countorder, $user['affiliatescount'] ?? 0, $aff_earn, $dateacc, $timeacc);
+    // نسخه 2.6.107: نمایش سطح وفاداری در مشخصات کاربری (فقط اگر قابلیت فعال و کاربر واجد شرایط باشد)
+    if (function_exists('botLoyaltyAccountLine')) {
+        $text_account .= botLoyaltyAccountLine($from_id);
+    }
     Editmessagetext($from_id, $message_id, $text_account, $keyboardPanel);
     return;
 }
@@ -3663,7 +3671,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                 sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
                 return;
             }
-            $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : ''));
+            $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
@@ -3702,7 +3710,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'HTML');
         return;
     }
-    Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
+    Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
     update("user", "Processing_value", $location['name_panel'], "id", $from_id);
 } elseif (preg_match('/^location_(.*)/', $datain, $dataget)) {
     $locationid = $dataget[1];
@@ -3715,7 +3723,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
             return;
         }
-        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], null, $from_id));
+        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], null, $from_id));
     } else {
         $emptycategory = select("category", "*", null, null, "count");
         if ($emptycategory == 0) {
