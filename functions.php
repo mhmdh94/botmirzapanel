@@ -1851,7 +1851,8 @@ function DirectPayment($order_id)
         // نسخه 2.6.14: مبلغ و موجودی فعلی زیر پیام سرویس (خرید بعد از تأیید رسید)
         try {
             $__br_pay = select("user", "Balance", "id", $uid_buyer, "select");
-            $__pp_pay = intval($get_invoice['price_product'] ?? 0);
+            // نسخه 2.6.119: مبلغ نمایشی باید همان مبلغ واقعا کسرشده (با تخفیف وفاداری) باشد، نه قیمت خام ذخیرهشده در فاکتور unpaid
+            $__pp_pay = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid_buyer, intval($get_invoice['price_product'] ?? 0)) : intval($get_invoice['price_product'] ?? 0);
             $textcreatuser .= "\n\n" . ($__pp_pay > 0 ? "💰 مبلغ: <b>" . number_format($__pp_pay) . "</b> تومان\n" : '')
                 . "👛 موجودی فعلی: <b>" . number_format(intval(is_array($__br_pay) ? ($__br_pay['Balance'] ?? 0) : 0)) . "</b> تومان";
         } catch (Throwable $e) {
