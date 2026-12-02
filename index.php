@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.116";
+$version = "2.6.118";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2395,7 +2395,8 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
             ]
         ]
     ]);
-    $priceproductformat = number_format($product['price_product']);
+    // نسخه 2.6.117: گزارش کانال تمدید باید مبلغ واقعا کسرشده (با تخفیف وفاداری/کد) را نشان دهد، نه قیمت خام محصول
+    $priceproductformat = number_format(intval($__price_ext));
     $balanceformatsell = number_format(intval(select("user", "Balance", "id", $from_id, "select")['Balance'] ?? 0));
     update("invoice", "Status", "active", "id_invoice", $nameloc['id_invoice']);
     // ریست تاریخ فروش برای محاسبه صحیح ایموجی/انقضا بعد از تمدید
@@ -4299,7 +4300,9 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     // نسخه 2.6.115: گزارش کانال باید مبلغ واقعا کسرشده (با تخفیف وفاداری/کد) را نشان دهد، نه قیمت خام محصول
     $price_fmt = number_format(intval($priceproduct));
     $active_svc_buy = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
-    $text_report = sprintf($textbotlang['users']['Report']['reportbuy'], $username_ac, $price_fmt, $info_product['Volume_constraint'], $from_id, $username, $active_svc_buy, $user['Processing_value'], $bal_after_fmt);
+    // نسخه 2.6.118: خط سطح وفاداری زیر سرویس فعال در گزارش کانال خرید جدید (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
+    $__loy_line_buy_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id) : '';
+    $text_report = sprintf($textbotlang['users']['Report']['reportbuy'], $username_ac, $price_fmt, $info_product['Volume_constraint'], $from_id, $username, $active_svc_buy . $__loy_line_buy_rpt, $user['Processing_value'], $bal_after_fmt);
     // نسخه 2.6.62: کد تخفیف و مبلغ پرداختی در همان گزارش خرید
     if (!empty($__buy_dc_code) && function_exists('botReceiptDiscountLine')) {
         $text_report .= "\n" . botReceiptDiscountLine('extdis|' . $__buy_dc_code)
