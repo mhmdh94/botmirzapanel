@@ -1954,6 +1954,11 @@ function DirectPayment($order_id)
         }
         $partsdic = explode("_", $Balance_id['Processing_value_four']);
 
+        // نسخه 2.6.122: تخفیف وفاداری قبل از کد تخفیف دستی و محاسبه پورسانت اعمال میشود (در مسیر خرید بعد از تایید رسید کارت به کارت)
+        $__gi_uid_for_loy = intval($Balance_id['id'] ?? 0);
+        $get_invoice['price_product'] = (function_exists('applyLoyaltyDiscount') && $__gi_uid_for_loy > 0)
+            ? applyLoyaltyDiscount($__gi_uid_for_loy, intval($get_invoice['price_product'] ?? 0))
+            : $get_invoice['price_product'];
         if ($partsdic[0] == "dis") {
             $SellDiscountlimit = select("DiscountSell", "*", "codeDiscount", $partsdic[1], "select");
             // نسخه 2.6.41: کد ممکن است بعد از رسید (با رسیدن تاریخ) حذف شده باشد
