@@ -5143,7 +5143,8 @@ if ($datain == "setting_currency_wallets") {
         ($textbotlang['Admin']['currency']['menu'] ?? 'تنظیم کیف‌پول ارزی') . "\n\n" . ($textbotlang['Admin']['currency']['toggle_hint'] ?? ''),
         buildCurrencyAdminKeyboard(),
         'HTML'
-    );
+        );
+    }
 }
 if (preg_match('/^cur_toggle_(\w+)$/', strval($datain), $mcur)) {
     $coin = $mcur[1];
