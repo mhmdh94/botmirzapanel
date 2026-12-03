@@ -3366,12 +3366,22 @@ function getUserLoyaltyTierInfo($uid)
             $matchIndex = $i; // tiers صعودی مرتبند، آخرین match بالاترین سطح است
         }
     }
+    $__next = null;
+    $__nextIndex = $matchIndex + 1;
+    if (isset($tiers[$__nextIndex])) {
+        $__next = [
+            'label' => botLoyaltyTierLabel($__nextIndex),
+            'percent' => floatval($tiers[$__nextIndex]['percent']),
+            'remaining' => max(0, intval($tiers[$__nextIndex]['min_services']) - $active),
+        ];
+    }
     if ($matchIndex < 0) {
-        return null;
+        return ($__next !== null) ? ['label' => null, 'percent' => 0.0, 'next' => $__next] : null;
     }
     return [
         'label' => botLoyaltyTierLabel($matchIndex),
         'percent' => floatval($tiers[$matchIndex]['percent']),
+        'next' => $__next,
     ];
 }
 
@@ -3382,17 +3392,26 @@ function botLoyaltyAccountLine($uid, $forAdmin = false)
     if ($info === null) {
         return '';
     }
+    $__who = $forAdmin ? 'کاربر' : 'شما';
+    $__next_line = '';
+    if (!empty($info['next'])) {
+        $__n = $info['next'];
+        $__n_pct_s = rtrim(rtrim(number_format($__n['percent'], 2, '.', ''), '0'), '.');
+        $__next_line = "\nتا سطح {$__n['label']} ({$__n_pct_s}٪ تخفیف)، {$__n['remaining']} سرویس فعال دیگر نیاز دارید.";
+    }
+    if ($info['label'] === null) {
+        return $__next_line !== '' ? "\n\n🎖" . $__next_line : '';
+    }
     $pct_s = rtrim(rtrim(number_format($info['percent'], 2, '.', ''), '0'), '.');
     // نسخه 2.6.121: در گزارشهای ادمین/کانال «سطح وفاداری کاربر» نوشته شود، نه «سطح وفاداری شما»
-    $__who = $forAdmin ? 'کاربر' : 'شما';
-    return "\n\n🎖 سطح وفاداری {$__who}: <b>{$info['label']}</b> ({$pct_s}٪ تخفیف)";
+    return "\n\n🎖 سطح وفاداری {$__who}: <b>{$info['label']}</b> ({$pct_s}٪ تخفیف){$__next_line}";
 }
 
 /** خط «سطح شما: X - Y% تخفیف داری» برای صفحه خرید/تمدید - خالی اگر قابلیت خاموش یا کاربر واجد شرایط نباشد */
 function botLoyaltyBuyLine($uid)
 {
     $info = getUserLoyaltyTierInfo($uid);
-    if ($info === null) {
+    if ($info === null || $info['label'] === null) {
         return '';
     }
     $pct_s = rtrim(rtrim(number_format($info['percent'], 2, '.', ''), '0'), '.');
