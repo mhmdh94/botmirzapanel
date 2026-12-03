@@ -3394,7 +3394,7 @@ function botLoyaltyAccountLine($uid, $forAdmin = false)
     }
     $__who = $forAdmin ? 'کاربر' : 'شما';
     $__next_line = '';
-    if (!empty($info['next'])) {
+    if (!$forAdmin && !empty($info['next'])) {
         $__n = $info['next'];
         $__n_pct_s = rtrim(rtrim(number_format($__n['percent'], 2, '.', ''), '0'), '.');
         $__next_line = "\nتا سطح {$__n['label']} ({$__n_pct_s}٪ تخفیف)، {$__n['remaining']} سرویس فعال دیگر نیاز دارید.";
