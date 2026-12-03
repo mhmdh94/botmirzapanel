@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.136";
+$version = "2.6.137";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2199,7 +2199,9 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         // قصد تمدید بعد از پرداخت
         $ext_user = strval($nameloc['username'] ?? '');
         $ext_code = strval($codeproduct ?? '');
-        update("user", "Processing_value_tow", "extendafterpay|" . $ext_user . "|" . $ext_code . ($__ext_dc_carry !== '' ? "|" . $__price_ext . "|" . $__ext_dc_carry : ''), "id", $from_id);
+        // نسخه 2.6.137: مبلغ نهایی (با تخفیف وفاداری، + کد تخفیف دستی در صورت وجود) همیشه در رشته قفل شود
+        // تا هنگام تأیید رسید دوباره محاسبه نشود (ممکن است سطح وفاداری کاربر در این فاصله تغییر کرده باشد)
+        update("user", "Processing_value_tow", "extendafterpay|" . $ext_user . "|" . $ext_code . "|" . $__price_ext . "|" . $__ext_dc_carry, "id", $from_id);
         update("user", "Processing_value_one", $ext_code, "id", $from_id);
         update("user", "Processing_value", $Balance_prim, "id", $from_id);
         if (function_exists('presentPaymentMethods')) {
@@ -3902,9 +3904,12 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             step('get_step_payment', $from_id);
 
         }
+        // نسخه 2.6.137: فاکتور unpaid باید مبلغ نهایی تخفیفخورده (priceproduct) را ثبت کند، نه قیمت خام محصول -
+        // تا هنگام تأیید رسید در DirectPayment دوباره محاسبه نشود (ممکن است سطح وفاداری کاربر در این فاصله تغییر کند)
+        $__unpaid_price = strval(intval($priceproduct));
         $stmt = $connect->prepare("INSERT IGNORE INTO invoice(id_user, id_invoice, username,time_sell, Service_location, name_product, price_product, Volume, Service_time,Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?)");
         $Status = "unpaid";
-        $stmt->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $info_product['price_product'], $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
+        $stmt->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $__unpaid_price, $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
         $stmt->execute();
         $ins_ok = ($stmt->affected_rows > 0);
         $stmt->close();
@@ -3921,20 +3926,20 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                         // فاکتور قدیمی — به unpaid برای این خرید برنگردان اگر active است؛ یوزرنیم جدید بساز
                         $username_ac = $username_ac . random_int(10, 99);
                         $stmt2 = $connect->prepare("INSERT INTO invoice(id_user, id_invoice, username,time_sell, Service_location, name_product, price_product, Volume, Service_time,Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?)");
-                        $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $info_product['price_product'], $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
+                        $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $__unpaid_price, $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
                         $stmt2->execute();
                         $stmt2->close();
                     } elseif (intval($ex['id_user'] ?? 0) !== intval($from_id)) {
                         $username_ac = $username_ac . random_int(10, 99);
                         $stmt2 = $connect->prepare("INSERT INTO invoice(id_user, id_invoice, username,time_sell, Service_location, name_product, price_product, Volume, Service_time,Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?)");
-                        $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $info_product['price_product'], $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
+                        $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $__unpaid_price, $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
                         $stmt2->execute();
                         $stmt2->close();
                     }
                     // اگر unpaid و مال همین کاربر است، همان فاکتور قابل استفاده است
                 } else {
                     $stmt2 = $connect->prepare("INSERT INTO invoice(id_user, id_invoice, username,time_sell, Service_location, name_product, price_product, Volume, Service_time,Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?)");
-                    $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $info_product['price_product'], $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
+                    $stmt2->bind_param("ssssssssss", $from_id, $randomString, $username_ac, $date, $marzban_list_get['name_panel'], $info_product['name_product'], $__unpaid_price, $info_product['Volume_constraint'], $info_product['Service_time'], $Status);
                     $stmt2->execute();
                     $stmt2->close();
                 }

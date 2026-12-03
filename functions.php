@@ -1852,7 +1852,8 @@ function DirectPayment($order_id)
         try {
             $__br_pay = select("user", "Balance", "id", $uid_buyer, "select");
             // نسخه 2.6.119: مبلغ نمایشی باید همان مبلغ واقعا کسرشده (با تخفیف وفاداری) باشد، نه قیمت خام ذخیرهشده در فاکتور unpaid
-            $__pp_pay = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid_buyer, intval($get_invoice['price_product'] ?? 0)) : intval($get_invoice['price_product'] ?? 0);
+            // نسخه 2.6.137: price_product فاکتور از ابتدا مبلغ نهایی تخفیفخورده است - دیگر محاسبه دوباره نمیشود
+            $__pp_pay = intval($get_invoice['price_product'] ?? 0);
             $textcreatuser .= "\n\n" . ($__pp_pay > 0 ? "💰 مبلغ: <b>" . number_format($__pp_pay) . "</b> تومان\n" : '')
                 . "👛 موجودی فعلی: <b>" . number_format(intval(is_array($__br_pay) ? ($__br_pay['Balance'] ?? 0) : 0)) . "</b> تومان";
         } catch (Throwable $e) {
@@ -1955,10 +1956,7 @@ function DirectPayment($order_id)
         $partsdic = explode("_", $Balance_id['Processing_value_four']);
 
         // نسخه 2.6.122: تخفیف وفاداری قبل از کد تخفیف دستی و محاسبه پورسانت اعمال میشود (در مسیر خرید بعد از تایید رسید کارت به کارت)
-        $__gi_uid_for_loy = intval($Balance_id['id'] ?? 0);
-        $get_invoice['price_product'] = (function_exists('applyLoyaltyDiscount') && $__gi_uid_for_loy > 0)
-            ? applyLoyaltyDiscount($__gi_uid_for_loy, intval($get_invoice['price_product'] ?? 0))
-            : $get_invoice['price_product'];
+        // نسخه 2.6.137: get_invoice['price_product'] از ابتدا (در لحظه پیشفاکتور) مبلغ نهایی تخفیفخورده را دارد - دیگر محاسبه دوباره نمیشود
         if ($partsdic[0] == "dis") {
             $SellDiscountlimit = select("DiscountSell", "*", "codeDiscount", $partsdic[1], "select");
             // نسخه 2.6.41: کد ممکن است بعد از رسید (با رسیدن تاریخ) حذف شده باشد
@@ -1970,8 +1968,8 @@ function DirectPayment($order_id)
             $stmt->bindParam(':id_user', $Balance_id['id']);
             $stmt->bindParam(':code', $partsdic[1]);
             $stmt->execute();
-            $result = ($SellDiscountlimit['price'] / 100) * $get_invoice['price_product'];
-            $pricediscount = $get_invoice['price_product'] - $result;
+            // نسخه 2.6.137: get_invoice['price_product'] از ابتدا مبلغ نهایی (شامل همین کد تخفیف دستی) است - دوباره کسر نمیشود، وگرنه تخفیف دوبار اعمال میشد
+            $pricediscount = $get_invoice['price_product'];
             // نسخه 2.6.62: گزارش جدای کد تخفیف حذف شد؛ کد در همان گزارش خرید می‌آید
             $__buy_dc_code_ap = strval($partsdic[1] ?? '');
         } else {
@@ -2106,9 +2104,12 @@ function DirectPayment($order_id)
             sendmessage($uid, "✅ مبلغ " . number_format($credit_amount) . " تومان به کیف پول واریز شد.\n⚠️ تمدید خودکار انجام نشد؛ از «سرویس‌های من» دوباره تمدید کنید.", null, 'HTML');
             return;
         }
-        // نسخه 2.6.120: تخفیف وفاداری در تمدید بعد از افزایش موجودی (قبلا کلا نادیده گرفته میشد)
-        $price_ext = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid, intval($product['price_product'])) : intval($product['price_product']);
-        // نسخه 2.6.7: کد تخفیف تمدید که قبل از پرداخت ثبت شده بود
+        // نسخه 2.6.137: مبلغ نهایی (وفاداری + کد تخفیف دستی در صورت وجود) از قبل در لحظه ثبت رسید قفل و در steppay[3] ذخیره شده بود -
+        // اینجا دیگر تخفیف وفاداری از نو محاسبه نمیشود، چون ممکن است سطح وفاداری کاربر در فاصله تا تأیید رسید تغییر کرده باشد
+        // و مبلغی که از کاربر خواسته شده (و او واریز کرده) باید دقیقا همان مبلغی باشد که کسر/ثبت میشود.
+        $__locked_price = (isset($steppay[3]) && is_numeric($steppay[3])) ? intval($steppay[3]) : -1;
+        $price_ext = ($__locked_price >= 0) ? $__locked_price : ((function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid, intval($product['price_product'])) : intval($product['price_product']));
+        // نسخه 2.6.7: کد تخفیف تمدید که قبل از پرداخت ثبت شده بود (مبلغ از قبل در price_ext لحاظ شده - اینجا فقط رزرو نهایی ظرفیت کد انجام میشود)
         $__xd_code = strval($steppay[4] ?? '');
         $__xd_used = false;
         $__xd_release = function () use (&$__xd_used, $__xd_code, $pdo) {
@@ -2121,13 +2122,11 @@ function DirectPayment($order_id)
             }
             $__xd_used = false;
         };
-        $__xd_price = (isset($steppay[3]) && is_numeric($steppay[3])) ? intval($steppay[3]) : -1;
-        if ($__xd_code !== '' && $__xd_price >= 0 && $__xd_price <= $price_ext) {
+        if ($__xd_code !== '') {
             try {
                 $__xr = $pdo->prepare("UPDATE DiscountSell SET usedDiscount = CAST(usedDiscount AS SIGNED) + 1 WHERE codeDiscount = ? AND CAST(usedDiscount AS SIGNED) < CAST(limitDiscount AS SIGNED) AND (expire_at = 0 OR expire_at > UNIX_TIMESTAMP())");
                 $__xr->execute([$__xd_code]);
                 if ($__xr->rowCount() > 0) {
-                    $price_ext = $__xd_price;
                     $__xd_used = true;
                 }
             } catch (Throwable $e) {
@@ -2177,7 +2176,8 @@ function DirectPayment($order_id)
             update("invoice", "time_sell", date('Y-m-d H:i:s'), "id_invoice", $nameloc['id_invoice']);
             update("invoice", "Service_time", $product['Service_time'], "username", $ext_username);
             update("invoice", "Volume", $product['Volume_constraint'], "username", $ext_username);
-            update("invoice", "price_product", $product['price_product'], "username", $ext_username);
+            // نسخه 2.6.137: فاکتور باید مبلغ واقعا کسرشده (price_ext، شامل تخفیف وفاداری/کد) را ثبت کند، نه قیمت خام محصول
+            update("invoice", "price_product", $price_ext, "username", $ext_username);
             if (!empty($product['name_product'])) {
                 update("invoice", "name_product", $product['name_product'], "username", $ext_username);
             }
