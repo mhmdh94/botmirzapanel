@@ -5306,15 +5306,16 @@ function buildFinanceKeyboard()
         ],
         [
             ['text' => $textbotlang['Admin']['deposit']['menu'] ?? '💰 حداقل / حداکثر واریز', 'callback_data' => 'deposit_limits_settings'],
-        ],
-        [
             ['text' => $textbotlang['Admin']['balance_pkg']['menu'] ?? '🎁 پکیج افزایش موجودی', 'callback_data' => 'balance_packages_settings'],
         ],
     ];
-    // نسخه 2.6.110: دکمه مشتری وفادار فقط وقتی از صفحه «قابلیتها» روشن شده باشد نمایش داده شود
+    // نسخه 2.6.131: چیدمان دو ستونه - مشتری وفادار و رسیدهای در انتظار کنار هم
+    $__wr = function_exists('botCountWaitingReceipts') ? botCountWaitingReceipts() : 0;
+    $__fin_rcpt_btn = ['text' => '🧾 رسیدهای در انتظار' . ($__wr > 0 ? " ({$__wr})" : ''), 'callback_data' => 'fin_rcpt'];
     if (function_exists('isLoyaltyEnabled') && isLoyaltyEnabled()) {
         $rows[] = [
             ['text' => '🎖 مشتری وفادار', 'callback_data' => 'loyalty_settings'],
+            $__fin_rcpt_btn,
         ];
     }
     // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
