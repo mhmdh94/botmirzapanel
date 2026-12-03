@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.123";
+$version = "2.6.124";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2446,7 +2446,9 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
 
     $tg_name = $user['username'] ?? ($username ?? '');
     $active_svc_ext = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
-    $text_report = sprintf($textbotlang['Admin']['Report']['extend'], $nameloc['username'], $priceproductformat, $product['name_product'], $from_id, $tg_name, $active_svc_ext, $nameloc['Service_location'], $balanceformatsell);
+    // نسخه 2.6.124: خط سطح وفاداری زیر سرویس فعال در گزارش کانال تمدید هم (مثل گزارش خرید)
+    $__loy_line_ext_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
+    $text_report = sprintf($textbotlang['Admin']['Report']['extend'], $nameloc['username'], $priceproductformat, $product['name_product'], $from_id, $tg_name, $active_svc_ext . $__loy_line_ext_rpt, $nameloc['Service_location'], $balanceformatsell);
     // نسخه 2.6.54: کد تخفیف تمدید (کیف پول) در گزارش کانال
     if (!empty($__ext_dc) && function_exists('botReceiptDiscountLine')) {
         $text_report .= "\n" . botReceiptDiscountLine('extdis|' . $__ext_dc);
