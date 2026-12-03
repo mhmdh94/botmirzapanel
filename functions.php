@@ -3292,7 +3292,7 @@ function buildLoyaltyAdminKeyboard()
     foreach ($tiers as $i => $t) {
         $label = botLoyaltyTierLabel($i);
         // نسخه 2.6.128: جداکننده قبل از هر سطح، با نام همان سطحی که زیرش میآید
-        $rows[] = [['text' => "➖➖ {$label} ➖➖", 'callback_data' => 'adm_noop']];
+        $rows[] = [array_merge(['text' => "➖➖ {$label} ➖➖", 'callback_data' => 'adm_noop'], (!function_exists('botButtonColorsOn') || botButtonColorsOn()) ? ['style' => 'primary'] : [])];
         $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
         $cnt = isset($tiersWithCount[$i]['count']) ? intval($tiersWithCount[$i]['count']) : null;
         $cnt_s = $cnt !== null ? " — 👥 {$cnt} کاربر" : '';
@@ -5317,12 +5317,13 @@ function buildFinanceKeyboard()
             ['text' => '🎖 مشتری وفادار', 'callback_data' => 'loyalty_settings'],
             $__fin_rcpt_btn,
         ];
+    } else {
+        $rows[] = [$__fin_rcpt_btn];
     }
-    // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
-    $__wr = function_exists('botCountWaitingReceipts') ? botCountWaitingReceipts() : 0;
-    $rows[] = [['text' => '🧾 رسیدهای در انتظار' . ($__wr > 0 ? " ({$__wr})" : ''), 'callback_data' => 'fin_rcpt']];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
 }
+
+    // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
 
 /**
  * زیرمنوی تنظیمات تأیید خودکار (فاصله دقیقه)
