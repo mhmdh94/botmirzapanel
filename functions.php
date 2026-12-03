@@ -5323,7 +5323,7 @@ function buildFinanceKeyboard()
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
 }
 
-    // نسخه 2.2.9: میان‌بر رسیدهای در انتظار
+// نسخه 2.2.9: میان‌بر رسیدهای در انتظار
 
 /**
  * زیرمنوی تنظیمات تأیید خودکار (فاصله دقیقه)
