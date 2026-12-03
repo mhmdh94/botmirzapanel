@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.129";
+$version = "2.6.130";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1933,19 +1933,22 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         $__ext_base_price = intval($result['price_product'] ?? 0);
         $__ext_final_price = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__ext_base_price) : $__ext_base_price;
         $price = number_format($__ext_final_price) . ' تومان';
-        // نسخه 2.5.3: محصول پیشنهادی در لیست تمدید (ستاره + دکمه سبز)
-        $__b2 = ['text' => $name, 'callback_data' => $cb];
+        // نسخه 2.6.130: چیدمان دو ستونه مثل صفحه خرید (قیمت | محصول) بهجای یک دکمه تمامعرض
+        $__feat_ext = false;
         if (function_exists('botFeaturedProductCode') && botFeaturedProductCode() !== '' && botFeaturedProductCode() === strval($result['code_product'] ?? '')) {
-            $__b2['text'] = '⭐ ' . $name;
-            if (function_exists('botButtonColorsOn') && botButtonColorsOn()) {
-                $__b2['style'] = 'success';
-            }
+            $name = '⭐ ' . $name;
+            $__feat_ext = true;
         }
         if (function_exists('botBestSellerName') && botBestSellerName() !== '' && botBestSellerName() === strval($result['name_product'] ?? '')) {
-            $__b2['text'] = '🔥 ' . $__b2['text'];
+            $name = '🔥 ' . $name;
         }
-        $__b2['text'] .= ' — ' . $price;
-        $productextend['inline_keyboard'][] = [$__b2];
+        $__b1 = ['text' => $price, 'callback_data' => $cb];
+        $__b2 = ['text' => $name, 'callback_data' => $cb];
+        if ($__feat_ext && function_exists('botButtonColorsOn') && botButtonColorsOn()) {
+            $__b1['style'] = 'success';
+            $__b2['style'] = 'success';
+        }
+        $productextend['inline_keyboard'][] = [$__b1, $__b2];
     }
     $productextend['inline_keyboard'][] = [
         ['text' => $textbotlang['users']['backorder'], 'callback_data' => "product_" . $username]
