@@ -3400,8 +3400,8 @@ function botLoyaltyBuyLine($uid)
 }
 
 /**
- * قیمت را با تخفیف وفاداری کاربر محاسبه میکند (گرد به پایین به نزدیکترین عدد صحیح تومان).
- * اگر قابلیت خاموش باشد یا کاربر واجد شرایط نباشد، همان قیمت اصلی برمیگردد.
+ * قیمت را با تخفیف وفاداری کاربر محاسبه میکند، سپس به نزدیکترین مضرب 500 تومان رند میکند.
+ * اگر قابلیت خاموش باشد یا کاربر واجد شرایط نباشد، همان قیمت اصلی برمیگردد (بدون رند).
  */
 function applyLoyaltyDiscount($uid, $price)
 {
@@ -3414,7 +3414,10 @@ function applyLoyaltyDiscount($uid, $price)
         return $price;
     }
     $discounted = intval(floor($price * (1 - ($pct / 100))));
-    return max(0, $discounted);
+    $discounted = max(0, $discounted);
+    // نسخه 2.6.135: رند به نزدیکترین مضرب 500 تومان
+    $rounded = intval(round($discounted / 500) * 500);
+    return max(0, $rounded);
 }
 
 function getBalancePackages()
