@@ -3291,6 +3291,8 @@ function buildLoyaltyAdminKeyboard()
     $rows[] = [['text' => $st, 'callback_data' => 'loyaltyadm_toggle']];
     foreach ($tiers as $i => $t) {
         $label = botLoyaltyTierLabel($i);
+        // نسخه 2.6.128: جداکننده قبل از هر سطح، با نام همان سطحی که زیرش میآید
+        $rows[] = [['text' => "➖➖ {$label} ➖➖", 'callback_data' => 'adm_noop']];
         $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
         $cnt = isset($tiersWithCount[$i]['count']) ? intval($tiersWithCount[$i]['count']) : null;
         $cnt_s = $cnt !== null ? " — 👥 {$cnt} کاربر" : '';
@@ -3302,10 +3304,6 @@ function buildLoyaltyAdminKeyboard()
         $rows[] = [
             ['text' => '👥 لیست کاربران این سطح', 'callback_data' => "loyaltyadm_users_{$i}"],
         ];
-        // نسخه 2.6.127: جداکننده بین سطوح، با نام همان سطح که بالایش قرار دارد
-        if ($i < count($tiers) - 1) {
-            $rows[] = [['text' => "➖➖ {$label} ➖➖", 'callback_data' => 'adm_noop']];
-        }
     }
     $rows[] = [['text' => '↩️ بازگشت به مالی', 'callback_data' => 'finance_menu_back']];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);

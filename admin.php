@@ -5132,7 +5132,13 @@ if ($text == $textbotlang['Admin']['deposit']['menu'] || $datain == "deposit_lim
 #----------------[ Currency wallets ]------------------#
 if ($datain == "setting_currency_wallets") {
     ensureCurrencyPaySettings();
-    sendmessage(
+    $__cw_txt = ($textbotlang['Admin']['currency']['menu'] ?? 'تنظیم کیفپول ارزی') . "\n\n" . ($textbotlang['Admin']['currency']['toggle_hint'] ?? '');
+    $__cw_kb = buildCurrencyAdminKeyboard();
+    // نسخه 2.6.128: ویرایش همان پیام بهجای ارسال پیام جدید
+    if (!empty($message_id)) {
+        Editmessagetext($from_id, $message_id, $__cw_txt, $__cw_kb);
+    } else {
+        sendmessage(
         $from_id,
         ($textbotlang['Admin']['currency']['menu'] ?? 'تنظیم کیف‌پول ارزی') . "\n\n" . ($textbotlang['Admin']['currency']['toggle_hint'] ?? ''),
         buildCurrencyAdminKeyboard(),
@@ -5219,7 +5225,12 @@ if ($datain == "balance_packages_settings") {
     if (count($list) == 0) {
         $msg .= "\n\n" . ($textbotlang['Admin']['balance_pkg']['empty'] ?? '');
     }
-    sendmessage($from_id, $msg, buildBalancePackageAdminKeyboard(), 'HTML');
+    // نسخه 2.6.128: ویرایش همان پیام بهجای ارسال پیام جدید
+    if (!empty($message_id)) {
+        Editmessagetext($from_id, $message_id, $msg, buildBalancePackageAdminKeyboard());
+    } else {
+        sendmessage($from_id, $msg, buildBalancePackageAdminKeyboard(), 'HTML');
+    }
 }
 if ($datain == "balpkgadm_back") {
     $__fin_tx = "💳 <b>تنظیمات مالی</b>
