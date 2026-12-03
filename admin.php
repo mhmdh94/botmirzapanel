@@ -5276,6 +5276,29 @@ if ($datain == "loyaltyadm_toggle") {
         sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
     }
 }
+if (preg_match('/^loyaltyadm_users_(\d+)$/', strval($datain), $m_lusers)) {
+    $__lu_idx = intval($m_lusers[1]);
+    $__lu_list = function_exists('getLoyaltyTierUserList') ? getLoyaltyTierUserList($__lu_idx, 50) : [];
+    $__lu_label = function_exists('botLoyaltyTierLabel') ? botLoyaltyTierLabel($__lu_idx) : "سطح " . ($__lu_idx + 1);
+    if (empty($__lu_list)) {
+        $__lu_txt = "👥 <b>کاربران سطح {$__lu_label}</b>\n\nهیچ کاربری در این سطح پیدا نشد.";
+    } else {
+        $__lu_lines = [];
+        foreach ($__lu_list as $__lu_u) {
+            $__lu_uname = $__lu_u['username'] !== '' ? '@' . htmlspecialchars($__lu_u['username'], ENT_QUOTES, 'UTF-8') : '-';
+            $__lu_lines[] = "🆔 <code>{$__lu_u['id']}</code> | {$__lu_uname} | 📦 {$__lu_u['active']} سرویس فعال";
+        }
+        $__lu_txt = "👥 <b>کاربران سطح {$__lu_label}</b> (حداکثر ۵۰ نفر)\n\n" . implode("\n", $__lu_lines);
+    }
+    $__lu_kb = json_encode(['inline_keyboard' => [
+        [['text' => '↩️ بازگشت به سطوح وفاداری', 'callback_data' => 'loyalty_settings']],
+    ]], JSON_UNESCAPED_UNICODE);
+    if (!empty($message_id)) {
+        Editmessagetext($from_id, $message_id, $__lu_txt, $__lu_kb);
+    } else {
+        sendmessage($from_id, $__lu_txt, $__lu_kb, 'HTML');
+    }
+}
 if (preg_match('/^loyaltyadm_set_min_(\d+)$/', strval($datain), $m_lmin)) {
     update("user", "Processing_value", $m_lmin[1], "id", $from_id);
     sendmessage($from_id, "🔢 حداقل تعداد سرویس فعال جدید را وارد کنید (عدد صحیح بزرگتر از صفر):", $backadmin, 'HTML');

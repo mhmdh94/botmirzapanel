@@ -3164,6 +3164,71 @@ function getLoyaltyTiers()
     return $out;
 }
 
+/**
+ * نسخه 2.6.125: تعداد کاربران هر سطح وفاداری - یک کوئری SQL برای شمارش سرویس فعال هر کاربر، سپس گروهبندی بر اساس آستانهها
+ * خروجی: آرایهای با همان اندیس سطوح getLoyaltyTiers، هرکدام ['min_services'=>.., 'percent'=>.., 'count'=>N]
+ */
+function getLoyaltyTierUserCounts()
+{
+    global $pdo;
+    $tiers = getLoyaltyTiers();
+    if (empty($tiers)) {
+        return [];
+    }
+    $counts = array_fill(0, count($tiers), 0);
+    try {
+        $st = $pdo->query("SELECT id_user, COUNT(*) AS cnt FROM invoice WHERE (status = 'active' OR status = 'sendedwarn' OR Status = 'active' OR Status = 'sendedwarn') GROUP BY id_user");
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $active = intval($row['cnt'] ?? 0);
+            $matchIndex = -1;
+            foreach ($tiers as $i => $t) {
+                if ($active >= $t['min_services']) {
+                    $matchIndex = $i;
+                }
+            }
+            if ($matchIndex >= 0) {
+                $counts[$matchIndex]++;
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('getLoyaltyTierUserCounts: ' . $e->getMessage());
+    }
+    $out = [];
+    foreach ($tiers as $i => $t) {
+        $out[] = ['min_services' => $t['min_services'], 'percent' => $t['percent'], 'count' => $counts[$i]];
+    }
+    return $out;
+}
+
+/**
+ * نسخه 2.6.125: لیست کاربران یک سطح خاص وفاداری (حداکثر 50 نفر برای جلوگیری از پیام خیلی طولانی)
+ * خروجی: آرایهای از ['id'=>.., 'username'=>.., 'active'=>N]
+ */
+function getLoyaltyTierUserList($tierIndex, $limit = 50)
+{
+    global $pdo;
+    $tiers = getLoyaltyTiers();
+    if (!isset($tiers[$tierIndex])) {
+        return [];
+    }
+    $minReq = intval($tiers[$tierIndex]['min_services']);
+    // سقف این سطح: آستانهٔ سطح بعدی (اگر بود)، وگرنه بدون سقف
+    $maxExclusive = isset($tiers[$tierIndex + 1]) ? intval($tiers[$tierIndex + 1]['min_services']) : null;
+    $out = [];
+    try {
+        $st = $pdo->query("SELECT id_user, COUNT(*) AS cnt FROM invoice WHERE (status = 'active' OR status = 'sendedwarn' OR Status = 'active' OR Status = 'sendedwarn') GROUP BY id_user HAVING cnt >= {$minReq}" . ($maxExclusive !== null ? " AND cnt < {$maxExclusive}" : "") . " ORDER BY cnt DESC LIMIT " . intval($limit));
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $uid = intval($row['id_user'] ?? 0);
+            $u = select("user", "*", "id", $uid, "select");
+            $uname = is_array($u) ? strval($u['username'] ?? '') : '';
+            $out[] = ['id' => $uid, 'username' => $uname, 'active' => intval($row['cnt'] ?? 0)];
+        }
+    } catch (Throwable $e) {
+        error_log('getLoyaltyTierUserList: ' . $e->getMessage());
+    }
+    return $out;
+}
+
 function saveLoyaltyTiers(array $tiers)
 {
     $clean = [];
@@ -3220,15 +3285,22 @@ function buildLoyaltyAdminKeyboard()
     $on = isLoyaltyEnabled();
     $st = $on ? '✅ روشن' : '❌ خاموش';
     $tiers = getLoyaltyTiers();
+    // نسخه 2.6.125: تعداد کاربر هر سطح + دکمه لیست کاربران
+    $tiersWithCount = $on ? getLoyaltyTierUserCounts() : [];
     $rows = [];
     $rows[] = [['text' => $st, 'callback_data' => 'loyaltyadm_toggle']];
     foreach ($tiers as $i => $t) {
         $label = botLoyaltyTierLabel($i);
         $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
-        $rows[] = [['text' => "{$label} — حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف", 'callback_data' => 'adm_noop']];
+        $cnt = isset($tiersWithCount[$i]['count']) ? intval($tiersWithCount[$i]['count']) : null;
+        $cnt_s = $cnt !== null ? " — 👥 {$cnt} کاربر" : '';
+        $rows[] = [['text' => "{$label} — حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف{$cnt_s}", 'callback_data' => 'adm_noop']];
         $rows[] = [
             ['text' => '✏️ تعداد سرویس', 'callback_data' => "loyaltyadm_set_min_{$i}"],
             ['text' => '✏️ درصد تخفیف', 'callback_data' => "loyaltyadm_set_pct_{$i}"],
+        ];
+        $rows[] = [
+            ['text' => '👥 لیست کاربران این سطح', 'callback_data' => "loyaltyadm_users_{$i}"],
         ];
     }
     $rows[] = [['text' => '↩️ بازگشت به مالی', 'callback_data' => 'finance_menu_back']];
@@ -3246,10 +3318,10 @@ function botLoyaltyAdminText()
     return $t;
 }
 
-/** نام + ایموجی سطح بر اساس ترتیب (۱م برنزی، ۲م نقرهای، ۳م طلایی، بعدی ویژه) - نسخه 2.6.107 */
+/** نام + ایموجی سطح بر اساس ترتیب (۱م برنزی، ۲م نقره ‌ای، ۳م طلایی، بعدی ویژه) - نسخه 2.6.107 */
 function botLoyaltyTierLabel($index)
 {
-    $labels = ['🥉 برنزی', '🥈 نقرهای', '🥇 طلایی'];
+    $labels = ['🥉 برنزی', '🥈 نقره ‌ای', '🥇 طلایی'];
     if ($index >= 0 && $index < count($labels)) {
         return $labels[$index];
     }
