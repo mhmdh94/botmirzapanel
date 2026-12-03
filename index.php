@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.122";
+$version = "2.6.123";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -968,7 +968,7 @@ if ($text == "/renew") {
         ['text' => $textbotlang['users']['backhome'], 'callback_data' => "backuser"],
     ];
     $keyboardlistss = json_encode($keyboardlists);
-    sendmessage($from_id, ($textbotlang['users']['extend']['selectservice'] . (function_exists('botProductLegend') ? botProductLegend() : '')), $keyboardlistss, 'HTML');
+    sendmessage($from_id, ($textbotlang['users']['extend']['selectservice'] . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), $keyboardlistss, 'HTML');
     return;
 }
 #-----------back------------#
@@ -1952,7 +1952,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     ];
 
     $json_list_product_lists = json_encode($productextend);
-    Editmessagetext($from_id, $message_id, ($textbotlang['users']['extend']['selectservice'] . (function_exists('botProductLegend') ? botProductLegend() : '')), $json_list_product_lists);
+    Editmessagetext($from_id, $message_id, ($textbotlang['users']['extend']['selectservice'] . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), $json_list_product_lists);
 } elseif (preg_match('/serviceextendselect_(\w+)/', $datain, $dataget)) {
     if (function_exists('isExtendEnabled') && !isExtendEnabled()) {
         sendmessage($from_id, getEditableBotText('msg_extend_disabled', $textbotlang['users']['extend']['disabled']), $keyboard, 'HTML');
