@@ -3415,8 +3415,8 @@ function applyLoyaltyDiscount($uid, $price)
     }
     $discounted = intval(floor($price * (1 - ($pct / 100))));
     $discounted = max(0, $discounted);
-    // نسخه 2.6.135: رند به نزدیکترین مضرب 500 تومان
-    $rounded = intval(round($discounted / 500) * 500);
+    // نسخه 2.6.136: رند به نزدیکترین مضرب 1000 تومان
+    $rounded = intval(round($discounted / 1000) * 1000);
     return max(0, $rounded);
 }
 
