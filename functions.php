@@ -3122,10 +3122,22 @@ function ensureLoyaltySettings()
 {
     ensurePaySetting('loyalty_enabled', '0');
     ensurePaySetting('loyalty_tiers', json_encode([
+        ['min_services' => 5, 'percent' => 3],
         ['min_services' => 25, 'percent' => 5],
-        ['min_services' => 50, 'percent' => 10],
-        ['min_services' => 100, 'percent' => 15],
+        ['min_services' => 50, 'percent' => 7],
+        ['min_services' => 100, 'percent' => 10],
     ], JSON_UNESCAPED_UNICODE));
+    // نسخه 2.6.134: مهاجرت خودکار - اصلاح/افزودن سطوح برای نصبهایی که قبلاً مقادیر قدیمی (3 سطح) ذخیره کرده بودند
+    $__raw = getPaySettingValue('loyalty_tiers', '[]');
+    $__list = json_decode($__raw, true);
+    if (is_array($__list) && count($__list) !== 4) {
+        update("PaySetting", "ValuePay", json_encode([
+            ['min_services' => 5, 'percent' => 3],
+            ['min_services' => 25, 'percent' => 5],
+            ['min_services' => 50, 'percent' => 7],
+            ['min_services' => 100, 'percent' => 10],
+        ], JSON_UNESCAPED_UNICODE), "NamePay", "loyalty_tiers");
+    }
 }
 
 function isLoyaltyEnabled()
@@ -3323,7 +3335,7 @@ function botLoyaltyAdminText()
 /** نام + ایموجی سطح بر اساس ترتیب (۱م برنزی، ۲م نقره ‌ای، ۳م طلایی، بعدی ویژه) - نسخه 2.6.107 */
 function botLoyaltyTierLabel($index)
 {
-    $labels = ['🥉 برنزی', '🥈 نقره ‌ای', '🥇 طلایی'];
+    $labels = ['🥉 برنزی', '🥈 نقره ‌ای', '🥇 طلایی', '💎 پلاتینیوم'];
     if ($index >= 0 && $index < count($labels)) {
         return $labels[$index];
     }
