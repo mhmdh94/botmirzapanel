@@ -3302,6 +3302,10 @@ function buildLoyaltyAdminKeyboard()
         $rows[] = [
             ['text' => '👥 لیست کاربران این سطح', 'callback_data' => "loyaltyadm_users_{$i}"],
         ];
+        // نسخه 2.6.126: جداکننده بین سطوح تا کیبورد شلوغ به نظر نرسد
+        if ($i < count($tiers) - 1) {
+            $rows[] = [['text' => '➖➖➖➖➖➖➖➖➖', 'callback_data' => 'adm_noop']];
+        }
     }
     $rows[] = [['text' => '↩️ بازگشت به مالی', 'callback_data' => 'finance_menu_back']];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);

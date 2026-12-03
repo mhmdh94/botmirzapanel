@@ -5264,7 +5264,12 @@ if ($datain == "balpkgadm_add") {
     step('home', $from_id);
 }
 if ($datain == "loyalty_settings") {
-    sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+    // نسخه 2.6.126: ویرایش همان پیام بهجای ارسال پیام جدید (وقتی از منوی اینلاین کلیک شده)
+    if (!empty($message_id)) {
+        Editmessagetext($from_id, $message_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard());
+    } else {
+        sendmessage($from_id, botLoyaltyAdminText(), buildLoyaltyAdminKeyboard(), 'HTML');
+    }
 }
 if ($datain == "loyaltyadm_toggle") {
     if (function_exists('ensureLoyaltySettings')) { ensureLoyaltySettings(); }
