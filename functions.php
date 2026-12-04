@@ -1689,7 +1689,8 @@ function DirectPayment($order_id)
         if (!$get_invoice || !is_array($get_invoice)) {
             // فاکتور unpaid پیدا نشد — فقط شارژ کیف + اطلاع به کاربر و ادمین
             $uname_try = strval($steppay[1] ?? '-');
-            if (function_exists('botErrorLog')) { botErrorLog('invoice unpaid not found after payment', ['order' => $order_id, 'username' => $uname_try, 'uid' => intval($Payment_report['id_user'] ?? 0), 'price' => $Payment_report['price'] ?? null, 'invoice_field' => $Payment_report['invoice'] ?? null], 'ERROR', 'payment'); } else { error_log("DirectPayment getconfigafterpay: invoice not found for " . $uname_try); }
+            // نسخه 2.6.143: این خطا دیگر به چت خطای ادمین (botErrorLog) ارسال نمیشود، فقط در فایل لاگ ثبت و در کانال گزارش (پایینتر) اطلاع داده میشود — تا اسپم کم شود. شارژ کیف پول (زیر) بدون تغییر باقی مانده.
+            error_log('DirectPayment getconfigafterpay: invoice not found for ' . $uname_try . ' order=' . strval($order_id));
             $uid = intval($Payment_report['id_user']);
             $credit_amount = function_exists('getPaymentCreditAmount') ? intval(getPaymentCreditAmount($Payment_report)) : intval($Payment_report['price']);
             $Balance_id = select("user", "*", "id", $uid, "select");
@@ -1715,14 +1716,7 @@ function DirectPayment($order_id)
                 . "💰 مبلغ واریز به کیف: <b>{$credit_fmt}</b> تومان\n"
                 . "🧾 سفارش: <code>{$order_id}</code>\n"
                 . "📝 دلیل: فاکتور unpaid پیدا نشد (یوزر تکراری/INSERT ناموفق، وضعیت عوض‌شده، یا حذف فاکتور).";
-            try {
-                foreach ((array)$admin_ids as $admin) {
-                    if (intval($admin) > 0) {
-                        sendmessage($admin, $admin_msg, null, 'HTML');
-                    }
-                }
-            } catch (Throwable $e_adm) {
-            }
+            // نسخه 2.6.143: پیام مستقیم به چت تکتک ادمین ها حذف شد (تکراری بود) — فقط در کانال گزارش ارسال میشود
             if (function_exists('sendChannelReport')) {
                 sendChannelReport('rpt_create_error', $admin_msg);
             }

@@ -608,6 +608,7 @@ function get_groups($location) {
         $base . '/api/groups',
         $base . '/api/group',
     );
+    $__gg_last_err = null;
     foreach ($urls as $url) {
         $ch = marzban_curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
@@ -624,6 +625,7 @@ function get_groups($location) {
             if (function_exists('panel_set_last_error')) {
                 panel_set_last_error('connection', 'curl failed or http 0');
             }
+            $__gg_last_err = ['panel' => $location, 'http' => $code, 'url' => $url, 'body' => 'curl failed or http 0'];
             continue;
         }
         // اگر 401 بود توکن را تازه کن و یک‌بار دیگر همین URL
@@ -647,7 +649,7 @@ function get_groups($location) {
             curl_close($ch);
         }
         if ($code >= 400 || $output === false) {
-            if (function_exists('botErrorLog')) { botErrorLog('get_groups HTTP error', ['panel' => $location, 'http' => $code, 'url' => $url, 'body' => substr(strval($output), 0, 200)], 'ERROR', 'panel'); } else { error_log("get_groups HTTP {$code}"); }
+            $__gg_last_err = ['panel' => $location, 'http' => $code, 'url' => $url, 'body' => substr(strval($output), 0, 200)];
             if (function_exists('panel_set_last_error')) {
                 if ($code === 521 || $code === 522 || $code === 523 || $code === 525 || $code === 0) {
                     panel_set_last_error('connection', "HTTP {$code}");
@@ -666,7 +668,12 @@ function get_groups($location) {
             return array('groups' => $list, 'total' => count($list));
         }
     }
-    if (function_exists('botErrorLog')) { botErrorLog('get_groups empty', ['panel' => $location], 'WARN', 'panel'); } else { error_log("get_groups: no groups for panel={$location}"); }
+    // نسخه 2.6.142: فقط وقتی همه endpoint ها شکست خوردند یکبار لاگ/گزارش بده (نه برای هر URL جدا) تا اسپم خطا به ادمین کم شود
+    if ($__gg_last_err !== null) {
+        if (function_exists('botErrorLog')) { botErrorLog('get_groups HTTP error', $__gg_last_err, 'ERROR', 'panel'); } else { error_log('get_groups HTTP ' . ($__gg_last_err['http'] ?? '')); }
+    } else {
+        if (function_exists('botErrorLog')) { botErrorLog('get_groups empty', ['panel' => $location], 'WARN', 'panel'); } else { error_log("get_groups: no groups for panel={$location}"); }
+    }
     if (function_exists('panel_set_last_error')) {
         $prev = panel_get_last_error();
         if (!$prev || ($prev['code'] ?? '') === '') {
