@@ -599,11 +599,13 @@ function get_groups($location) {
     $base = rtrim(strval($marzban_list_get['url_panel']), '/');
     $token = $Check_token['access_token'];
     // endpoints پاسارگارد: GET /api/groups  و  GET /api/groups/simple?all=true
+    // نسخه 2.6.140: endpoint سبک (simple) اول امتحان میشود چون در اکثر نقشهای ادمین پاسارگارد مجاز است،
+    // در حالی که /api/groups کامل معمولاً نیاز به دسترسی groups.read دارد که خیلی نقشها ندارند (باعث 403 و لاگ اضافه میشد)
     $urls = array(
-        $base . '/api/groups?offset=0&limit=200',
-        $base . '/api/groups',
         $base . '/api/groups/simple?all=true',
         $base . '/api/groups/simple?offset=0&limit=200',
+        $base . '/api/groups?offset=0&limit=200',
+        $base . '/api/groups',
         $base . '/api/group',
     );
     foreach ($urls as $url) {
