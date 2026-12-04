@@ -2836,7 +2836,12 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     foreach ((function_exists('botRejectReasons') ? botRejectReasons() : []) as $__rr_i => $__rr_t) {
         $__rr_kb['inline_keyboard'][] = [['text' => $__rr_t, 'callback_data' => 'rjr_' . $__rr_i]];
     }
-    sendmessage($from_id, "❌ <b>دلیل رد رسید</b>\n\nیکی از دلیل‌های زیر را بزنید، یا دلیل دلخواه را تایپ کنید:", $__rr_kb['inline_keyboard'] ? json_encode($__rr_kb, JSON_UNESCAPED_UNICODE) : $backadmin, 'HTML');
+    $__rr_sent = sendmessage($from_id, "❌ <b>دلیل رد رسید</b>\n\nیکی از دلیل‌های زیر را بزنید، یا دلیل دلخواه را تایپ کنید:", $__rr_kb['inline_keyboard'] ? json_encode($__rr_kb, JSON_UNESCAPED_UNICODE) : $backadmin, 'HTML');
+    // نسخه 2.6.141: message_id پیام "دلیل رد رسید" را نگه میداریم تا بعد از تایپ دلیل، همین پیام هم ادیت و دکمههایش برداشته شود
+    $__rr_msgid = (is_array($__rr_sent) && !empty($__rr_sent['result']['message_id'])) ? intval($__rr_sent['result']['message_id']) : 0;
+    if ($__rr_msgid > 0) {
+        update("user", "Processing_value_tow", strval($message_id) . "|rrm" . $__rr_msgid, "id", $from_id);
+    }
     step('reject-dec', $from_id);
     // رسید معمولاً عکس است — text خالی است و editMessageText خطای "message text is empty" می‌دهد
     $__rj_note = "❌ <b>در حال رد پرداخت</b>\nکد: <code>" . htmlspecialchars(strval($id_order), ENT_QUOTES, 'UTF-8') . "</code>\nمنتظر دلیل رد...";
@@ -2871,7 +2876,14 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
 } elseif ($user['step'] == "reject-dec") {
     $rj_uid = $user['Processing_value'] ?? '';
     $rj_order = $user['Processing_value_one'] ?? '';
-    $rj_msgid = $user['Processing_value_tow'] ?? '';
+    $rj_msgid_raw = strval($user['Processing_value_tow'] ?? '');
+    $rj_msgid = $rj_msgid_raw;
+    $__rr_prompt_mid = 0;
+    if (strpos($rj_msgid_raw, '|rrm') !== false) {
+        $__rr_parts = explode('|rrm', $rj_msgid_raw, 2);
+        $rj_msgid = $__rr_parts[0];
+        $__rr_prompt_mid = intval($__rr_parts[1] ?? 0);
+    }
     if ($rj_order !== '') {
         update("Payment_report", "dec_not_confirmed", $text, "id_order", $rj_order);
     }
@@ -2914,6 +2926,15 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
         if (!$__cap_ok) {
             Editmessagetext($from_id, $__mid, $__final, $__reject_kb);
         }
+    }
+    if ($__rr_prompt_mid > 0) {
+        telegram('editMessageText', [
+            'chat_id' => $from_id,
+            'message_id' => $__rr_prompt_mid,
+            'text' => "❌ <b>دلیل رد رسید ثبت شد</b>\n\n✍️ دلیل: {$__reason_safe}",
+            'parse_mode' => 'HTML',
+            'reply_markup' => json_encode(['inline_keyboard' => []]),
+        ]);
     }
     if ($rj_order !== '' && function_exists('botMarkReceiptMsgs')) {
         botMarkReceiptMsgs($rj_order, '❌ رد شد (ادمین ' . $from_id . ')', $from_id, intval($rj_msgid), intval($rj_uid));
