@@ -2223,6 +2223,9 @@ function DirectPayment($order_id)
             }
         } catch (Throwable $e) {
             // برگرداندن هزینه تمدید در صورت خطای پنل
+            if (isset($__xd_release) && is_callable($__xd_release)) {
+                $__xd_release();
+            }
             if (function_exists('atomicAddBalance')) {
                 atomicAddBalance($uid, $price_ext);
             } else {
