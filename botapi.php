@@ -107,7 +107,11 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
                     $__at_show = isset($safe['at']) ? htmlspecialchars(strval($safe['at']), ENT_QUOTES, 'UTF-8') : '';
                     $__admin_msg = "🚨 <b>خطای ربات</b>\n\n" . $__sec_show . $__msg_show
                         . ($__at_show !== '' ? "\n📍 <code>{$__at_show}</code>" : '');
-                    if (function_exists('sendmessage')) {
+                    if (strval($message) === 'NET telegram failed') {
+                        if (function_exists('sendChannelReport')) {
+                            sendChannelReport('rpt_tech_error', $__admin_msg);
+                        }
+                    } elseif (function_exists('sendmessage')) {
                         sendmessage($__main_admin, $__admin_msg, null, 'HTML');
                     }
                 }
