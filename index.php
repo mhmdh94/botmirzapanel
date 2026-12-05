@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.145";
+$version = "2.6.146";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1576,9 +1576,7 @@ if (preg_match('/product_(\w+)/', $datain, $dataget)) {
         }
         if ($status === 'limited') {
             if (!isset($setting['status_extra_volume']) || $setting['status_extra_volume'] == '1' || $setting['status_extra_volume'] === 1) {
-                if (!isset($marzban_list_get['type']) || $marzban_list_get['type'] != 'mikrotik') {
-                    $__kb_dis[] = [['text' => $textbotlang['users']['Extra_volume']['sellextra'], 'callback_data' => 'Extra_volume_' . $username]];
-                }
+                $__kb_dis[] = [['text' => $textbotlang['users']['Extra_volume']['sellextra'], 'callback_data' => 'Extra_volume_' . $username]];
             }
         }
         $__kb_dis[] = [['text' => $textbotlang['users']['status']['RemoveSerivecbtn'], 'callback_data' => 'removebyuser-' . $username]];
@@ -1620,21 +1618,6 @@ if (preg_match('/product_(\w+)/', $datain, $dataget)) {
                 'callback_data' => "removeserviceuserco-"
             ),
         );
-        if ($marzban_list_get['type'] == "wgdashboard") {
-            unset($keyboarddate['config']);
-            unset($keyboarddate['changelink']);
-            unset($keyboarddate['togglestatus']);
-        }
-        if ($marzban_list_get['type'] == "mikrotik") {
-            unset($keyboarddate['Extra_volume']);
-            unset($keyboarddate['linksub']);
-            unset($keyboarddate['qrcode']);
-            unset($keyboarddate['config']);
-            unset($keyboarddate['extend']);
-            unset($keyboarddate['changelink']);
-            unset($keyboarddate['togglestatus']);
-            unset($keyboarddate['Extra_volume']);
-        }
         if (isset($setting['status_extra_volume']) && ($setting['status_extra_volume'] == '0' || $setting['status_extra_volume'] === 0)) {
             unset($keyboarddate['Extra_volume']);
         }
@@ -1693,7 +1676,7 @@ if (preg_match('/product_(\w+)/', $datain, $dataget)) {
         }
         // نسخه 2.5.7: کپی لینک اشتراک با یک لمس + راهنمای اتصال
         $__sl = trim(strval($DataUserOut['subscription_url'] ?? ''));
-        if ($__sl !== '' && preg_match('~^https?://~i', $__sl) && strlen($__sl) <= 256 && ($marzban_list_get['type'] ?? '') !== 'wgdashboard') {
+        if ($__sl !== '' && preg_match('~^https?://~i', $__sl) && strlen($__sl) <= 256) {
             $keyboardsetting['inline_keyboard'][] = [
                 ['text' => '📋 کپی لینک اشتراک', 'copy_text' => ['text' => $__sl]],
                 ['text' => '📖 راهنمای اتصال', 'callback_data' => 'guide_menu'],
@@ -1701,13 +1684,8 @@ if (preg_match('/product_(\w+)/', $datain, $dataget)) {
         }
         $keyboardsetting['inline_keyboard'][] = [['text' => $textbotlang['users']['status']['backlist'], 'callback_data' => 'backorder']];
         $keyboardsetting = json_encode($keyboardsetting);
-        if ($marzban_list_get['type'] == "mikrotik") {
-            $textinfo = sprintf($textbotlang['users']['status']['InfoSerivceActive_mikrotik'], $status_var, $DataUserOut['username'], $DataUserOut['subscription_url'], $nameloc['Service_location'], $nameloc['id_invoice'], $LastTraffic, $usedTrafficGb, $expirationDate, $day);
-            $textinfo .= botUsageBar($DataUserOut['used_traffic'] ?? 0, $DataUserOut['data_limit'] ?? 0);
-        } else {
-            $textinfo = sprintf($textbotlang['users']['status']['InfoSerivceActive'], $status_var, $DataUserOut['username'], $nameloc['Service_location'], $nameloc['id_invoice'], $lastonline, $LastTraffic, $usedTrafficGb, $expirationDate, $day);
-            $textinfo .= botUsageBar($DataUserOut['used_traffic'] ?? 0, $DataUserOut['data_limit'] ?? 0);
-        }
+        $textinfo = sprintf($textbotlang['users']['status']['InfoSerivceActive'], $status_var, $DataUserOut['username'], $nameloc['Service_location'], $nameloc['id_invoice'], $lastonline, $LastTraffic, $usedTrafficGb, $expirationDate, $day);
+        $textinfo .= botUsageBar($DataUserOut['used_traffic'] ?? 0, $DataUserOut['data_limit'] ?? 0);
     }
     Editmessagetext($from_id, $message_id, $textinfo, $keyboardsetting);
 }
@@ -1772,11 +1750,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
     $DataUserOut = $ManagePanel->DataUser($nameloc['Service_location'], $username);
     $subscriptionurl = $DataUserOut['subscription_url'];
-    if ($marzban_list_get['type'] == "wgdashboard") {
-        $textsub = "";
-    } else {
-        $textsub = "<code>$subscriptionurl</code>";
-    }
+    $textsub = "<code>$subscriptionurl</code>";
     $randomString = bin2hex(random_bytes(2));
     $urlimage = "$from_id$randomString.png";
     $writer = new PngWriter();
@@ -1793,13 +1767,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         'photo' => new CURLFile($urlimage),
         'caption' => $textsub,
         'parse_mode' => "HTML",
-    ], $marzban_list_get['type'] == "wgdashboard" ? '' : $subscriptionurl);
-    if ($marzban_list_get['type'] == "wgdashboard") {
-        $urldocs = "{$marzban_list_get['inboundid']}_{$nameloc['id_invoice']}.conf";
-        file_put_contents($urldocs, $DataUserOut['subscription_url']);
-        sendDocument($from_id, $urldocs, $textbotlang['users']['buy']['configwg']);
-        unlink($urlimage);
-    }
+    ], $subscriptionurl);
     unlink($urlimage);
 } elseif (preg_match('/config_(\w+)/', $datain, $dataget)) {
     $username = $dataget[1];
@@ -2263,105 +2231,6 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
             "data_limit" => $data_limit
         );
         $ManagePanel->Modifyuser($user['Processing_value'], $nameloc['Service_location'], $datam);
-    } elseif ($marzban_list_get['type'] == "marzneshin") {
-        if (intval($product['Service_time']) == 0) {
-            $newDate = 0;
-        } else {
-            $date = strtotime("+" . $product['Service_time'] . "day");
-            $newDate = strtotime(date("Y-m-d H:i:s", $date));
-        }
-        $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-        $datam = array(
-            "expire_date" => $newDate,
-            "data_limit" => $data_limit
-        );
-        $ManagePanel->Modifyuser($user['Processing_value'], $nameloc['Service_location'], $datam);
-    } elseif ($marzban_list_get['type'] == "x-ui_single") {
-        $date = strtotime("+" . $product['Service_time'] . "day");
-        $newDate = strtotime(date("Y-m-d H:i:s", $date)) * 1000;
-        $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-        $config = array(
-            'settings' => json_encode(
-                array(
-                    'clients' => array(
-                        array(
-                            "totalGB" => $data_limit,
-                            "expiryTime" => $newDate,
-                            "enable" => true,
-                        )
-                    ),
-                )
-            ),
-        );
-        $ManagePanel->Modifyuser($user['Processing_value'], $nameloc['Service_location'], $config);
-    } elseif ($marzban_list_get['type'] == "alireza") {
-        $date = strtotime("+" . $product['Service_time'] . "day");
-        $newDate = strtotime(date("Y-m-d H:i:s", $date)) * 1000;
-        $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-        $config = array(
-            'id' => intval($marzban_list_get['inboundid']),
-            'settings' => json_encode(
-                array(
-                    'clients' => array(
-                        array(
-                            "totalGB" => $data_limit,
-                            "expiryTime" => $newDate,
-                            "enable" => true,
-                        )
-                    ),
-                )
-            ),
-        );
-        $ManagePanel->Modifyuser($user['Processing_value'], $nameloc['Service_location'], $config);
-    } elseif ($marzban_list_get['type'] == "s_ui") {
-        $date = strtotime("+" . $product['Service_time'] . "day");
-        $newDate = strtotime(date("Y-m-d H:i:s", $date));
-        $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-        $config = array(
-            "volume" => $data_limit,
-            "expiry" => $newDate,
-            "enable" => true,
-        );
-        $ManagePanel->Modifyuser($user['Processing_value'], $nameloc['Service_location'], $config);
-    } elseif ($marzban_list_get['type'] == "wgdashboard") {
-        $usernamepanel = $nameloc['username'];
-        $namepanel = $nameloc['Service_location'];
-        allowAccessPeers($namepanel, $usernamepanel);
-        $datauser = get_userwg($usernamepanel, $namepanel);
-        $count = 0;
-        foreach ($datauser['jobs'] as $jobsvolume) {
-            if ($jobsvolume['Field'] == "date") {
-                break;
-            }
-            $count += 1;
-        }
-        $datam = array(
-            "Job" => $datauser['jobs'][$count],
-        );
-        deletejob($namepanel, $datam);
-        $count = 0;
-        foreach ($datauser['jobs'] as $jobsvolume) {
-            if ($jobsvolume['Field'] == "total_data") {
-                break;
-            }
-            $count += 1;
-        }
-        $datam = array(
-            "Job" => $datauser['jobs'][$count],
-        );
-        deletejob($namepanel, $datam);
-
-        if (intval($product['Service_time']) == 0) {
-            $newDate = 0;
-        } else {
-            $date = strtotime("+" . $product['Service_time'] . "day");
-            $newDate = strtotime(date("Y-m-d H:i:s", $date));
-        }
-        if ($newDate != 0) {
-            $newDate = date("Y-m-d H:i:s", $newDate);
-            setjob($namepanel, "date", $newDate, $datauser['id']);
-        }
-        setjob($namepanel, "total_data", $product['Volume_constraint'], $datauser['id']);
     }
     } catch (Throwable $e_ext_panel) {
         // نسخه 2.6.94: خطای پنل در تمدید کیف پول — پول کسرشده را برگردان تا کاربر بدون سرویس تمدیدشده پول از دست نداده باشد
@@ -2545,25 +2414,10 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     }
     $ptype = $marzban_list_get['type'];
     $enabled_now = false;
-    if (in_array($ptype, ['marzban', 'pasarguard', 'marzneshin'])) {
+    if (in_array($ptype, ['marzban', 'pasarguard'])) {
         $newstatus = ($cur === 'disabled') ? 'active' : 'disabled';
         $ManagePanel->Modifyuser($usernameconfig, $marzban_list_get['name_panel'], ['status' => $newstatus]);
         $enabled_now = ($newstatus === 'active');
-    } elseif (in_array($ptype, ['x-ui_single', 'alireza'])) {
-        $new_enable = ($cur === 'disabled') ? true : false;
-        $config = [
-            'settings' => json_encode([
-                'clients' => [[
-                    'enable' => $new_enable,
-                ]],
-            ]),
-        ];
-        $ManagePanel->Modifyuser($usernameconfig, $marzban_list_get['name_panel'], $config);
-        $enabled_now = $new_enable;
-    } elseif ($ptype == 's_ui') {
-        $new_enable = ($cur === 'disabled') ? true : false;
-        $ManagePanel->Modifyuser($usernameconfig, $marzban_list_get['name_panel'], ['enable' => $new_enable]);
-        $enabled_now = $new_enable;
     } else {
         telegram('answerCallbackQuery', [
             'callback_query_id' => $callback_query_id,
@@ -2716,59 +2570,6 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         $datam = array(
             "data_limit" => $data_limit
         );
-    } elseif ($marzban_list_get['type'] == "marzneshin") {
-        $datam = array(
-            "data_limit" => $data_limit
-        );
-    } elseif ($marzban_list_get['type'] == "x-ui_single") {
-        $datam = array(
-            'settings' => json_encode(
-                array(
-                    'clients' => array(
-                        array(
-                            "totalGB" => $data_limit,
-                        )
-                    ),
-                )
-            ),
-        );
-    } elseif ($marzban_list_get['type'] == "alireza") {
-        $datam = array(
-            'id' => intval($marzban_list_get['inboundid']),
-            'settings' => json_encode(
-                array(
-                    'clients' => array(
-                        array(
-                            "totalGB" => $data_limit,
-                        )
-                    ),
-                )
-            ),
-        );
-    } elseif ($marzban_list_get['type'] == "s_ui") {
-        $datam = array(
-            "volume" => $data_limit,
-        );
-    } elseif ($marzban_list_get['type'] == "wgdashboard") {
-        $data_limit = ($DataUserOut['data_limit'] / pow(1024, 3)) + ($volume / $setting['Extra_volume']);
-        $datauser = get_userwg($nameloc['username'], $nameloc['Service_location']);
-        $count = 0;
-        foreach ($datauser['jobs'] as $jobsvolume) {
-            if ($jobsvolume['Field'] == "total_data") {
-                break;
-            }
-            $count += 1;
-        }
-        allowAccessPeers($nameloc['Service_location'], $nameloc['username']);
-        if (isset($datauser['jobs'][$count])) {
-            $datam = array(
-                "Job" => $datauser['jobs'][$count],
-            );
-            deletejob($nameloc['Service_location'], $datam);
-        } else {
-            ResetUserDataUsagewg($datauser['id'], $nameloc['Service_location']);
-        }
-        setjob($nameloc['Service_location'], "total_data", $data_limit, $datauser['id']);
     }
     $ManagePanel->Modifyuser($nameloc['username'], $marzban_list_get['name_panel'], $datam);
     $keyboardextrafnished = json_encode([
@@ -3160,21 +2961,13 @@ if ($user['step'] == "createusertest" || preg_match('/locationtests_(.*)/', $dat
         $text_config = $config;
     }
     $Shoppinginfo = null; // دکمه آموزش استفاده حذف شد
-    if ($marzban_list_get['type'] == "wgdashboard") {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservicewg'], $username_ac);
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($setting['time_usertest'] ?? 0) . ' ساعت', intval($setting['val_usertest'] ?? 0) . ' مگابایت', true) : null;
-    } elseif ($marzban_list_get['type'] == "mikrotik") {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservice_mikrotik_test'], $username_ac, $dataoutput['subscription_url']);
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($setting['time_usertest'] ?? 0) . ' ساعت', intval($setting['val_usertest'] ?? 0) . ' مگابایت', true) : null;
-    } else {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservicetest'], $username_ac, $output_config_link, $text_config);
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($setting['time_usertest'] ?? 0) . ' ساعت', intval($setting['val_usertest'] ?? 0) . ' مگابایت', true) : null;
-    }
+    $textcreatuser = sprintf($textbotlang['users']['buy']['createservicetest'], $username_ac, $output_config_link, $text_config);
+    $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($setting['time_usertest'] ?? 0) . ' ساعت', intval($setting['val_usertest'] ?? 0) . ' مگابایت', true) : null;
     // نسخه 2.2.2: کم کردن سهمیه تست قبل از ارسال منو، تا منوی بعدی دکمه تست را (در صورت صفر شدن) نشان ندهد
     $limit_usertest = $user['limit_usertest'] - 1;
     update("user", "limit_usertest", $limit_usertest, "id", $from_id);
     $__menu_after_test = function_exists('buildUserMainKeyboard') ? buildUserMainKeyboard($from_id) : $keyboard;
-    if ($marzban_list_get['sublink'] == "onsublink" && $marzban_list_get['type'] != "mikrotik") {
+    if ($marzban_list_get['sublink'] == "onsublink") {
         $urlimage = "$from_id$randomString.png";
         $writer = new PngWriter();
         $qrCode = QrCode::create($output_config_link)
@@ -3192,12 +2985,6 @@ if ($user['step'] == "createusertest" || preg_match('/locationtests_(.*)/', $dat
             'caption' => $textcreatuser,
             'parse_mode' => "HTML",
         ]);
-        if ($marzban_list_get['type'] == "wgdashboard") {
-            $urldocs = "{$marzban_list_get['inboundid']}_{$randomString}.conf";
-            file_put_contents($urldocs, $output_config_link);
-            sendDocument($from_id, $urldocs, $textbotlang['users']['buy']['configwg']);
-            unlink($urlimage);
-        }
         unlink($urlimage);
     } else {
         sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
@@ -3861,13 +3648,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         sendmessage($from_id, $textbotlang['users']['status']['error2'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : $keyboard), 'HTML');
         return;
     }
-    if ($marzban_list_get['linksubx'] == null and in_array($marzban_list_get['type'], ["x-ui_single", "alireza"])) {
-        foreach ($admin_ids as $admin) {
-            sendmessage($admin, sprintf($textbotlang['Admin']['managepanel']['notsetlinksub'], $marzban_list_get['name_panel']), null, 'HTML');
-        }
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['paneldeactive'], $keyboard, 'HTML');
-        return;
-    }
     $username_ac = $user['Processing_value_tow'];
     $date = time();
     $randomString = bin2hex(random_bytes(4));
@@ -4194,17 +3974,9 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         $text_config = $config;
     }
     $Shoppinginfo = null; // دکمه آموزش استفاده حذف شد
-    if ($marzban_list_get['type'] == "wgdashboard") {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservicewgbuy'], $username_ac, $info_product['name_product']);
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($info_product['Service_time'] ?? 0) . ' روز', intval($info_product['Volume_constraint'] ?? 0) . ' گیگابایت') : null;
-    } elseif ($marzban_list_get['type'] == "mikrotik") {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservice_mikrotik_buy'], $username_ac, $dataoutput['subscription_url'], $info_product['name_product']);
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($info_product['Service_time'] ?? 0) . ' روز', intval($info_product['Volume_constraint'] ?? 0) . ' گیگابایت') : null;
-    } else {
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservice'], $username_ac, $info_product['name_product'], $text_config, $link_config);
-        $GLOBALS['__bot_buy_effect'] = '5046509860389126442'; // نسخه 2.6.51: افکت 🎉
-        $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($info_product['Service_time'] ?? 0) . ' روز', intval($info_product['Volume_constraint'] ?? 0) . ' گیگابایت') : null;
-    }
+    $textcreatuser = sprintf($textbotlang['users']['buy']['createservice'], $username_ac, $info_product['name_product'], $text_config, $link_config);
+    $GLOBALS['__bot_buy_effect'] = '5046509860389126442';
+    $Shoppinginfo = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($info_product['Service_time'] ?? 0) . ' روز', intval($info_product['Volume_constraint'] ?? 0) . ' گیگابایت') : null;
     // نسخه 2.6.11: مبلغ کسرشده و موجودی فعلی زیر پیام «سرویس فعال شد»
     if (isset($__bal_after_buy)) {
         $textcreatuser .= "\n\n" . (intval($__buy_deducted ?? 0) > 0
@@ -4212,11 +3984,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             : "🎁 با کد تخفیف رایگان")
             . "\n👛 موجودی فعلی: <b>" . number_format($__bal_after_buy) . "</b> تومان";
     }
-    if ($marzban_list_get['type'] == "mikrotik") {
-        sendmessage($from_id, $textcreatuser, $Shoppinginfo, 'HTML');
-        if (function_exists('botFinishBuyInvoiceMsg')) { botFinishBuyInvoiceMsg($from_id, $__inv_mid ?? 0, $info_product['name_product'] ?? '', $__buy_deducted ?? 0, true); }
-        sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
-    } else {
+    if (true) {
         if ($marzban_list_get['sublink'] == "onsublink") {
             $urlimage = "$from_id$randomString.png";
             $writer = new PngWriter();
@@ -4253,12 +4021,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
                 }
             }
             @unlink($urlimage);
-            if ($marzban_list_get['type'] == "wgdashboard") {
-                $urldocs = "{$marzban_list_get['inboundid']}_{$randomString}.conf";
-                file_put_contents($urldocs, $output_config_link);
-                sendDocument($from_id, $urldocs, $textbotlang['users']['buy']['configwg']);
-                @unlink($urldocs);
-            }
             if (function_exists('botFinishBuyInvoiceMsg')) { botFinishBuyInvoiceMsg($from_id, $__inv_mid ?? 0, $info_product['name_product'] ?? '', $__buy_deducted ?? 0, true); }
             sendmessage($from_id, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (botMenuForBalance($from_id) ?: $keyboard), 'HTML');
         } elseif ($marzban_list_get['config'] == "onconfig") {

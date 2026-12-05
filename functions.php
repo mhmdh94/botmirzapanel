@@ -1831,17 +1831,9 @@ function DirectPayment($order_id)
         $__svc_kb = null;
         // نسخه 2.6.12: serviceInfoKeyboard لینک کپی را از $dataoutput سراسری می‌خواند
         $GLOBALS['dataoutput'] = $dataoutput;
-        if (($marzban_list_get['type'] ?? '') == "wgdashboard") {
-            $textcreatuser = sprintf($textbotlang['users']['buy']['createservicewgbuy'], $dataoutput['username'], $get_invoice['name_product']);
-            $__svc_kb = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($get_invoice['Service_time'] ?? 0) . ' روز', intval($get_invoice['Volume'] ?? 0) . ' گیگابایت') : null;
-        } elseif (($marzban_list_get['type'] ?? '') == "mikrotik") {
-            $textcreatuser = sprintf($textbotlang['users']['buy']['createservice_mikrotik_buy'], $dataoutput['username'], $dataoutput['subscription_url'] ?? '', $get_invoice['name_product']);
-            $__svc_kb = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($get_invoice['Service_time'] ?? 0) . ' روز', intval($get_invoice['Volume'] ?? 0) . ' گیگابایت') : null;
-        } else {
-            $textcreatuser = sprintf($textbotlang['users']['buy']['createservice'], $dataoutput['username'], $get_invoice['name_product'], $config, $output_config_link);
-            $GLOBALS['__bot_buy_effect'] = '5046509860389126442'; // نسخه 2.6.51: افکت 🎉
-            $__svc_kb = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($get_invoice['Service_time'] ?? 0) . ' روز', intval($get_invoice['Volume'] ?? 0) . ' گیگابایت') : null;
-        }
+        $textcreatuser = sprintf($textbotlang['users']['buy']['createservice'], $dataoutput['username'], $get_invoice['name_product'], $config, $output_config_link);
+        $GLOBALS['__bot_buy_effect'] = '5046509860389126442';
+        $__svc_kb = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($get_invoice['Service_time'] ?? 0) . ' روز', intval($get_invoice['Volume'] ?? 0) . ' گیگابایت') : null;
         // نسخه 2.6.14: مبلغ و موجودی فعلی زیر پیام سرویس (خرید بعد از تأیید رسید)
         try {
             $__br_pay = select("user", "Balance", "id", $uid_buyer, "select");
@@ -1852,27 +1844,14 @@ function DirectPayment($order_id)
                 . "👛 موجودی فعلی: <b>" . number_format(intval(is_array($__br_pay) ? ($__br_pay['Balance'] ?? 0) : 0)) . "</b> تومان";
         } catch (Throwable $e) {
         }
-        if ($output_config_link === '' && $config === '' && ($marzban_list_get['type'] ?? '') !== 'mikrotik') {
+        if ($output_config_link === '' && $config === '') {
             $textcreatuser .= "\n\n⚠️ لینک اشتراک از پنل دریافت نشد. از «سرویس‌های من» وضعیت را بررسی کنید یا با پشتیبانی در تماس باشید.";
         }
 
         // ارسال کانفیگ به کاربر با retry شبکه (QR یا متن)
         $__sent_cfg = false;
         $qr_payload = '';
-        if (($marzban_list_get['type'] ?? '') == "mikrotik") {
-            $__sent_cfg = function_exists('deliverServiceConfigToUser')
-                ? deliverServiceConfigToUser($uid_buyer, $textcreatuser, $__svc_kb ?? null, null)
-                : false;
-            if (!$__sent_cfg) {
-                $r = function_exists('telegramRetry')
-                    ? telegramRetry('sendMessage', ['chat_id' => $uid_buyer, 'text' => $textcreatuser, 'parse_mode' => 'HTML'], 3)
-                    : sendmessage($uid_buyer, $textcreatuser, $__svc_kb ?? null, 'HTML');
-                $__sent_cfg = function_exists('telegramOk') ? telegramOk($r) : (is_array($r) && !empty($r['ok']));
-            }
-            if ($__sent_cfg && isset($keyboard)) {
-                sendmessage($uid_buyer, $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $keyboard, 'HTML');
-            }
-        } else {
+        if (true) {
             if (($marzban_list_get['configManual'] ?? '') == "onconfig" && !empty($configqr)) {
                 $qr_payload = $configqr;
             } elseif (($marzban_list_get['sublink'] ?? '') == "onsublink" && $output_config_link !== '') {
@@ -1890,18 +1869,6 @@ function DirectPayment($order_id)
             } else {
                 $r = sendmessage($uid_buyer, $textcreatuser, $__svc_kb ?? null, 'HTML');
                 $__sent_cfg = function_exists('telegramOk') ? telegramOk($r) : true;
-            }
-            if (($marzban_list_get['type'] ?? '') == "wgdashboard" && $output_config_link !== '' && $__sent_cfg) {
-                try {
-                    $urldocs = sys_get_temp_dir() . "/wg_{$get_invoice['id_invoice']}.conf";
-                    file_put_contents($urldocs, $output_config_link);
-                    if (function_exists('sendDocument')) {
-                        sendDocument($uid_buyer, $urldocs, $textbotlang['users']['buy']['configwg'] ?? 'config');
-                    }
-                    @unlink($urldocs);
-                } catch (Throwable $e_wg) {
-                    error_log('DirectPayment wg doc: ' . $e_wg->getMessage());
-                }
             }
         }
         if ($__sent_cfg) {
@@ -1941,11 +1908,9 @@ function DirectPayment($order_id)
             }
         }
         // نسخه 2.6.92: بعد از تایید رسید کارت‌به‌کارت (غیر mikrotik)، کیبورد منوی اصلی هم باز شود
-        if (($marzban_list_get['type'] ?? '') !== 'mikrotik') {
-            try {
-                sendmessage($uid_buyer, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (function_exists('botMenuForBalance') ? (botMenuForBalance($uid_buyer) ?: ($keyboard ?? null)) : ($keyboard ?? null)), 'HTML');
-            } catch (Throwable $e) {
-            }
+        try {
+            sendmessage($uid_buyer, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (function_exists('botMenuForBalance') ? (botMenuForBalance($uid_buyer) ?: ($keyboard ?? null)) : ($keyboard ?? null)), 'HTML');
+        } catch (Throwable $e) {
         }
         $partsdic = explode("_", $Balance_id['Processing_value_four']);
 
@@ -2161,10 +2126,8 @@ function DirectPayment($order_id)
                     $newDate = strtotime(date("Y-m-d H:i:s", strtotime("+" . $product['Service_time'] . "day")));
                 }
                 $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-                if (in_array($ptype, ['marzban', 'pasarguard', 'marzneshin', 'Pasarguard', 'passtguard'], true) || true) {
-                    $datam = ["expire" => $newDate, "data_limit" => $data_limit];
-                    $ManagePanel->Modifyuser($ext_username, $nameloc['Service_location'], $datam);
-                }
+                $datam = ["expire" => $newDate, "data_limit" => $data_limit];
+                $ManagePanel->Modifyuser($ext_username, $nameloc['Service_location'], $datam);
             }
             update("invoice", "Status", "active", "id_invoice", $nameloc['id_invoice']);
             update("invoice", "time_sell", date('Y-m-d H:i:s'), "id_invoice", $nameloc['id_invoice']);
@@ -7718,7 +7681,7 @@ function deleteFolder($folderPath)
 }
 function outtypepanel($typepanel, $message)
 {
-    global $from_id, $optionMarzban, $optionPasarguard, $optionMarzbanPanel, $optionX_ui_single, $optionMarzneshin, $optionmikrotik, $options_ui, $optionwgdashboard;
+    global $from_id, $optionMarzban, $optionPasarguard, $optionMarzbanPanel;
     $typepanel = strval($typepanel);
     // پاسارگارد: بدون اینباند
     if ($typepanel === 'pasarguard') {
@@ -7734,19 +7697,7 @@ function outtypepanel($typepanel, $message)
         sendmessage($from_id, $message, $kb, 'HTML');
         return;
     }
-    if ($typepanel == "x-ui_single" || $typepanel == "alireza") {
-        sendmessage($from_id, $message, isset($optionX_ui_single) ? $optionX_ui_single : $optionMarzban, 'HTML');
-    } elseif ($typepanel == "marzneshin") {
-        sendmessage($from_id, $message, isset($optionMarzneshin) ? $optionMarzneshin : $optionMarzban, 'HTML');
-    } elseif ($typepanel == "wgdashboard") {
-        sendmessage($from_id, $message, isset($optionwgdashboard) ? $optionwgdashboard : $optionMarzban, 'HTML');
-    } elseif ($typepanel == "s_ui") {
-        sendmessage($from_id, $message, isset($options_ui) ? $options_ui : $optionMarzban, 'HTML');
-    } elseif ($typepanel == "mikrotik") {
-        sendmessage($from_id, $message, isset($optionmikrotik) ? $optionmikrotik : $optionMarzban, 'HTML');
-    } else {
-        sendmessage($from_id, $message, $optionMarzban, 'HTML');
-    }
+    sendmessage($from_id, $message, $optionMarzban, 'HTML');
 }
 
 
@@ -9133,13 +9084,6 @@ function adminPanelTestConnectionText($panel)
                 $err = is_array($Check_token) ? json_encode($Check_token, JSON_UNESCAPED_UNICODE) : 'بدون پاسخ';
                 $lines[] = "❌ اتصال ناموفق
 <code>" . htmlspecialchars(substr(strval($err), 0, 400), ENT_QUOTES, 'UTF-8') . "</code>";
-            }
-        } elseif ($type === 'x-ui_single') {
-            $r = function_exists('login') ? login($panel['id'], false) : null;
-            if (is_array($r) && !empty($r['success'])) {
-                $lines[] = "✅ اتصال به x-ui موفق بود.";
-            } else {
-                $lines[] = "❌ اتصال x-ui ناموفق.";
             }
         } else {
             // تلاش عمومی با token_panel اگر باشد

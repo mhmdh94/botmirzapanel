@@ -1190,52 +1190,6 @@ if ($text == $textbotlang['Admin']['managepanel']['btnshowconnect']) {
             $text_marzban = ($textbotlang['Admin']['managepanel']['errorstatuspanel'] ?? '❌ خطا:') . "\n<code>" . htmlspecialchars(substr($err, 0, 500), ENT_QUOTES, 'UTF-8') . "</code>";
             sendmessage($from_id, $text_marzban, $optionMarzban, 'HTML');
         }
-    } elseif ($marzban_list_get['type'] == "marzneshin") {
-        $Check_token = token_panelm($marzban_list_get['url_panel'], $marzban_list_get['username_panel'], $marzban_list_get['password_panel']);
-        if (isset($Check_token['access_token'])) {
-            $System_Stats = Get_System_Statsm($user['Processing_value']);
-            $active_users = $System_Stats['active'];
-            $total_user = $System_Stats['total'];
-            $text_marzban = sprintf($textbotlang['Admin']['managepanel']['infomarzneshin'], $total_user, $active_users);
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        } elseif (isset($Check_token['detail']) && $Check_token['detail'] == "Incorrect username or password") {
-            $text_marzban = $textbotlang['Admin']['managepanel']['Incorrectinfo'];
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        } else {
-            $text_marzban = $textbotlang['Admin']['managepanel']['errorstatuspanel'] . json_encode($Check_token);
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        }
-    } elseif ($marzban_list_get['type'] == "x-ui_single") {
-        $x_ui_check_connect = login($marzban_list_get['id'], false);
-        if ($x_ui_check_connect['success']) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['connectx-ui'], null, 'HTML');
-        } elseif ($x_ui_check_connect['msg'] == "Invalid username or password.") {
-            $text_marzban = $textbotlang['Admin']['managepanel']['Incorrectinfo'];
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        } else {
-            $text_marzban = $textbotlang['Admin']['managepanel']['errorstatuspanel'];
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        }
-    } elseif ($marzban_list_get['type'] == "alireza") {
-        $x_ui_check_connect = loginalireza($marzban_list_get['url_panel'], $marzban_list_get['username_panel'], $marzban_list_get['password_panel']);
-        if ($x_ui_check_connect['success']) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['connectx-ui'], null, 'HTML');
-        } elseif ($x_ui_check_connect['msg'] == "Invalid username or password.") {
-            $text_marzban = $textbotlang['Admin']['managepanel']['Incorrectinfo'];
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        } else {
-            $text_marzban = $textbotlang['Admin']['managepanel']['errorstatuspanel'];
-            sendmessage($from_id, $text_marzban, null, 'HTML');
-        }
-    } elseif ($marzban_list_get['type'] == "wgdashboard") {
-        sendmessage($from_id, $textbotlang['users']['selectoption'], $optionwgdashboard, 'HTML');
-    } elseif ($marzban_list_get['type'] == "mikrotik") {
-        $result = login_mikrotik($marzban_list_get['url_panel'], $marzban_list_get['username_panel'], $marzban_list_get['password_panel']);
-        if (isset($result['error'])) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['notconnect'], $optionmikrotik, 'HTML');
-        } else {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['connectx-ui'], $optionmikrotik, 'HTML');
-        }
     }
     step('home', $from_id);
 }
@@ -1270,12 +1224,6 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['add_panel']) {
     }
     savedata("save", "url_panel", $text);
     $userdata = json_decode($user['Processing_value'], true);
-    if ($userdata['type'] == "s_ui" || $userdata['type'] == "wgdashboard") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['settoken'], $backadmin, 'HTML');
-        step('add_password_panel', $from_id);
-        savedata("save", "username_panel", "none");
-        return;
-    }
     sendmessage($from_id, $textbotlang['Admin']['managepanel']['usernameset'], $backadmin, 'HTML');
     step('add_username_panel', $from_id);
 } elseif ($user['step'] == "add_username_panel") {
@@ -1305,18 +1253,10 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['add_panel']) {
     } catch (Throwable $e) {
         error_log('add panel page: ' . $e->getMessage());
     }
-    if ($userdata['type'] == "x-ui_single" or $userdata['type'] == "alireza") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['notex-ui'], null, 'HTML');
-    } elseif ($userdata['type'] == "pasarguard") {
+    if ($userdata['type'] == "pasarguard") {
         sendmessage($from_id, $textbotlang['Admin']['managepanel']['notemarzban'] ?? "📌 پس از افزودن پاسارگارد، از مدیریت پنل «تست اتصال» و «گروه‌ها» را چک کنید.", null, 'HTML');
     } elseif ($userdata['type'] == "marzban") {
         sendmessage($from_id, $textbotlang['Admin']['managepanel']['notemarzban_inbound'] ?? "📌 پس از افزودن مرزبان، از مدیریت پنل «تنظیم پروتکل و اینباند» را حتماً انجام دهید.", null, 'HTML');
-    } elseif ($userdata['type'] == "s_ui" || $userdata['type'] == "marzneshin") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['notemarzban'], null, 'HTML');
-    } elseif ($userdata['type'] == "wgdashboard") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['wgdashboard'], null, 'HTML');
-    } elseif ($userdata['type'] == "mikrotik") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['mikrotik'], null, 'HTML');
     }
     if (function_exists('adminPanelsListKeyboard')) {
         list($__tx, $__kb) = adminPanelsListKeyboard();
@@ -3878,32 +3818,6 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['manage_panel'] || $datain =
         return;
     }
     $panel = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
-    if ($panel['type'] == "x-ui_single") {
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, $text);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        if ($httpCode != 200) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['subinvalidDomain'], null, 'HTML');
-            return;
-        }
-        if (curl_error($ch)) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['subinvalidDomain'], null, 'HTML');
-            return;
-        }
-        $protocol = ['vmess', 'vless', 'trojan', 'ss'];
-        if (isBase64($response)) {
-            $response = base64_decode($response);
-        }
-        $sub_check = explode('://', $response)[0];
-        if (!in_array($sub_check, $protocol)) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['subinvalid'], null, 'HTML');
-            return;
-        }
-        $text = dirname($text);
-    }
     outtypepanel($panel['type'], $textbotlang['Admin']['managepanel']['ChangedurlPanel']);
     update("marzban_panel", "linksubx", $text, "name_panel", $user['Processing_value']);
     step('home', $from_id);
@@ -4675,19 +4589,7 @@ if ($text == $textbotlang['Admin']['cron']['remove']['timeset']) {
     step("home", $from_id);
     update("setting", "removedayc", $text, null, null);
 }
-if ($text == $textbotlang['users']['status']['manageService']) {
-    sendmessage($from_id, $textbotlang['users']['status']['manageServicedec'], $backadmin, 'HTML');
-    step('getservceid', $from_id);
-} elseif ($user['step'] == "getservceid") {
-    $userdata = getuserm($text, $user['Processing_value']);
-    if (isset($userdata['detail']) and $userdata['detail'] == "User not found") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['keyboardpanel']['usernotfount'], null, 'HTML');
-        return;
-    }
-    update("marzban_panel", "proxies", json_encode($userdata['service_ids']), "name_panel", $user['Processing_value']);
-    step("home", $from_id);
-    sendmessage($from_id, $textbotlang['Admin']['managepanel']['setsetting'], $optionMarzneshin, 'HTML');
-} elseif ($text == $textbotlang['Admin']['Help']['edithelp']) {
+if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     sendmessage($from_id, $textbotlang['Admin']['Help']['selecthelpforedit'], $json_list_help, 'HTML');
     step("getnameforedite", $from_id);
 } elseif ($user['step'] == "getnameforedite") {
@@ -4759,17 +4661,6 @@ if ($text == $textbotlang['users']['status']['manageService']) {
         }
         update("marzban_panel", "inbounds", json_encode($DataUserOut['inbounds']), "name_panel", $user['Processing_value']);
         update("marzban_panel", "proxies", json_encode($DataUserOut['proxies']), "name_panel", $user['Processing_value']);
-    } else {
-        $data = GetClientsS_UI($text, $panel['name_panel']);
-        if (count($data) == 0) {
-            sendmessage($from_id, $textbotlang['Admin']['managepanel']['keyboardpanel']['usernotfount'], $options_ui, 'HTML');
-            return;
-        }
-        $servies = [];
-        foreach ($data['inbounds'] as $service) {
-            $servies[] = $service;
-        }
-        update("marzban_panel", "proxies", json_encode($servies, true), "name_panel", $user['Processing_value']);
     }
     $__kb_after_inb = $optionMarzban;
     if (isset($panel['type']) && $panel['type'] === 'marzban' && isset($optionMarzbanPanel)) {
