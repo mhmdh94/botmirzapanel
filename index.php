@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.148";
+$version = "2.6.149";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3911,7 +3911,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         && intval($user['affiliates']) !== intval($from_id)
     ) {
         $aff_pct = floatval($affiliatescommission['affiliatespercentage'] ?? 0);
-        $result_int = intval(round((floatval($priceproduct) * $aff_pct) / 100.0));
+        $result_int = intval(round((floatval($priceproduct) * $aff_pct) / 100.0 / 1000)) * 1000;
         $aff_uid = intval($user['affiliates']);
         if ($result_int > 0) {
             $user_Balance = select("user", "*", "id", $aff_uid, "select");

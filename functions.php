@@ -1945,7 +1945,7 @@ function DirectPayment($order_id)
                 ? floatval($get_invoice['price_product'] ?? 0)
                 : floatval($pricediscount);
             $result = ($base_price * $aff_pct) / 100.0;
-            $result_int = intval(round($result));
+            $result_int = intval(round($result / 1000)) * 1000;
             $aff_uid = intval($Balance_id['affiliates']);
             if ($result_int > 0 && $aff_uid > 0 && $aff_uid !== intval($Balance_id['id'] ?? 0)) {
                 $user_Balance = select("user", "*", "id", $aff_uid, "select");
@@ -11946,7 +11946,7 @@ function botPayRenewCommission($buyer_id, $amount, $svc = '')
             return 0;
         }
         $pct = floatval($aff['affiliatespercentage'] ?? 0);
-        $res = intval(round(($amount * $pct) / 100.0));
+        $res = intval(round(($amount * $pct) / 100.0 / 1000)) * 1000;
         if ($res <= 0 || !is_array(select("user", "id", "id", $aff_uid, "select"))) {
             return 0;
         }
