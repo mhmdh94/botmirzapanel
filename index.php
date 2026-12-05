@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.149";
+$version = "2.6.150";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2023,7 +2023,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     // نسخه 2.6.106: تخفیف وفاداری قبل از کد تخفیف دستی اعمال میشود (هر دو روی هم اعمال میشوند)
     $__orig = (function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($from_id, $__orig) : $__orig;
     $__pct = floatval($__xd['price'] ?? 0);
-    $__new = max(0, intval(round($__orig - ($__pct / 100) * $__orig)));
+    $__new = max(0, intval(round(($__orig - ($__pct / 100) * $__orig) / 1000)) * 1000);
     update("user", "Processing_value_four", "extdis|" . $__xd_code . "|" . $codeproduct . "|" . $__new . "|" . $nameloc['username'], "id", $from_id);
     step('home', $from_id);
     sendmessage($from_id, $textbotlang['users']['Discount']['correctcode'], $keyboard, 'HTML');
@@ -4147,7 +4147,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     $result = ($SellDiscountlimit['price'] / 100) * $info_product['price_product'];
 
     $info_product['price_product'] = $info_product['price_product'] - $result;
-    $info_product['price_product'] = round($info_product['price_product']);
+    $info_product['price_product'] = intval(round($info_product['price_product'] / 1000)) * 1000;
     if ($info_product['price_product'] < 0)
         $info_product['price_product'] = 0;
     $textin = sprintf(
