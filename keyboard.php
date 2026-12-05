@@ -474,68 +474,6 @@ $optionMarzbanPanel = json_encode([
     ],
     'resize_keyboard' => true
 ]);
-$optionmikrotik = json_encode([
-    'keyboard' => [
-        [['text' => $textbotlang['Admin']['managepanel']['btnshowconnect']], ['text' => $textbotlang['Admin']['managepanel']['showpanelbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['showpaneltestbtn']], ['text' => $textbotlang['Admin']['managepanel']['setgroup']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['namepanel']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editurl']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editpassword']], ['text' => $textbotlang['Admin']['managepanel']['methodusername']]],
-        [['text' => $textbotlang['Admin']['Back-Adminment']]]
-    ],
-    'resize_keyboard' => true
-]);
-$optionwgdashboard = json_encode([
-    'keyboard' => [
-        [['text' => $textbotlang['Admin']['managepanel']['showpanelbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['showpaneltestbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['namepanel']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editpassword']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editurl']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editinound']]],
-        [['text' => $textbotlang['Admin']['Back-Adminment']]]
-    ],
-    'resize_keyboard' => true
-]);
-$options_ui = json_encode([
-    'keyboard' => [
-        [['text' => $textbotlang['Admin']['managepanel']['showpanelbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['showpaneltestbtn']], ['text' => $textbotlang['Admin']['managepanel']['setinbound']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['namepanel']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editurl']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editpassword']]],
-        [['text' => $textbotlang['Admin']['managepanel']['methodusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['sublinkstatus']], ['text' => $textbotlang['Admin']['managepanel']['configstatus']]],
-        [['text' => $textbotlang['Admin']['Back-Adminment']]]
-    ],
-    'resize_keyboard' => true
-]);
-$optionMarzneshin = json_encode([
-    'keyboard' => [
-        [['text' => $textbotlang['Admin']['managepanel']['btnshowconnect']], ['text' => $textbotlang['Admin']['managepanel']['showpanelbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['showpaneltestbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['namepanel']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editurl']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editpassword']], ['text' => $textbotlang['users']['status']['manageService']]],
-        [['text' => $textbotlang['Admin']['managepanel']['methodusername']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['on_hold_status']]],
-        [['text' => $textbotlang['Admin']['managepanel']['sublinkstatus']], ['text' => $textbotlang['Admin']['managepanel']['configstatus']]],
-        [['text' => $textbotlang['Admin']['Back-Adminment']]]
-    ],
-    'resize_keyboard' => true
-]);
-$optionX_ui_single = json_encode([
-    'keyboard' => [
-        [['text' => $textbotlang['Admin']['managepanel']['btnshowconnect']], ['text' => $textbotlang['Admin']['managepanel']['showpanelbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['showpaneltestbtn']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['namepanel']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']]],
-        [['text' => $textbotlang['Admin']['managepanel']['methodusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editpassword']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editusername']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editurl']], ['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['editinound']]],
-        [['text' => $textbotlang['Admin']['managepanel']['sublinkstatus']], ['text' => $textbotlang['Admin']['managepanel']['configstatus']]],
-        [['text' => $textbotlang['Admin']['managepanel']['keyboardpanel']['linksub']]],
-        [['text' => $textbotlang['Admin']['Back-Adminment']]]
-    ],
-    'resize_keyboard' => true
-]);
 $supportoption = json_encode([
     'inline_keyboard' => [
         [
