@@ -2000,7 +2000,7 @@ function DirectPayment($order_id)
         $pay_amt_fmt = number_format(intval($Payment_report['price'] ?? 0));
         $buy_amt_fmt = number_format(intval($get_invoice['price_product']));
         $order_id_rep = $Payment_report['id_order'] ?? $order_id ?? '-';
-        $active_svc_ap = function_exists('countUserActiveServices') ? countUserActiveServices($get_invoice['id_user']) : 0;
+        $active_svc_ap = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($get_invoice['id_user']) : 0;
         $text_report = sprintf(
             $textbotlang['users']['Report']['reportbuyafterpay'],
             $get_invoice['username'],
@@ -2160,7 +2160,7 @@ function DirectPayment($order_id)
             sendmessage($uid, function_exists('botRenewDoneText') ? botRenewDoneText($ext_username, $product, $price_ext, $bal_after ?? null, (!empty($__xd_used) ? $__xd_code : '')) : ($textbotlang['users']['extend']['thanks'] ?? '✅ تمدید با موفقیت انجام شد.'), $keyb, 'HTML');
             $GLOBALS['payment_user_notified'] = true;
             $tg_name = $Balance_id['username'] ?? '-';
-            $active_svc = function_exists('countUserActiveServices') ? countUserActiveServices($uid) : 0;
+            $active_svc = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($uid) : 0;
             $bal_fmt = number_format(intval(select("user", "Balance", "id", $uid, "select")['Balance'] ?? $bal_after));
             $text_report = sprintf(
                 $textbotlang['Admin']['Report']['extend'],
@@ -3505,7 +3505,7 @@ function resendWaitingPaymentReceipts($admin_id, $limit = 40)
         if (is_array($u) && !empty($u['username'])) {
             $uname = '@' . $u['username'];
         }
-        $active_svc = function_exists('countUserActiveServices') ? countUserActiveServices($uid) : 0;
+        $active_svc = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($uid) : 0;
         $desc = function_exists('describePaymentReport') ? describePaymentReport($pr) : null;
         $type_line = is_array($desc) ? strval($desc['type_label'] ?? 'پرداخت') : 'پرداخت';
         $method_lbl = is_array($desc) ? strval($desc['method_label'] ?? $method) : $method;
@@ -5117,7 +5117,7 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
     $username_disp = ($username_disp === '' || $username_disp === 'none') ? 'ندارد' : '@' . $h($username_disp);
     $number_disp = trim(strval($u['number'] ?? ''));
     $number_disp = ($number_disp === '' || $number_disp === 'none') ? 'ثبت نشده' : '<code>' . $h($number_disp) . '</code>';
-    $active_svc_cnt = function_exists('countUserActiveServices') ? countUserActiveServices($target_user_id) : intval($dayListSell);
+    $active_svc_cnt = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($target_user_id) : intval($dayListSell);
     $ref = intval($u['affiliates'] ?? 0);
     $ref_disp = $ref > 0 ? '<a href="tg://user?id=' . $ref . '">' . $ref . '</a>' : 'ندارد';
     $status_disp = $is_block ? '🔒 مسدود' : '✅ فعال';

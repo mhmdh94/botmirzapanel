@@ -2319,7 +2319,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     // recordSale تمدید قبلاً در ابتدای مسیر ثبت شده — از ثبت تکراری جلوگیری می‌شود
 
     $tg_name = $user['username'] ?? ($username ?? '');
-    $active_svc_ext = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
+    $active_svc_ext = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($from_id) : 0;
     // نسخه 2.6.124: خط سطح وفاداری زیر سرویس فعال در گزارش کانال تمدید هم (مثل گزارش خرید)
     $__loy_line_ext_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
     $text_report = sprintf($textbotlang['Admin']['Report']['extend'], $nameloc['username'], $priceproductformat, $product['name_product'], $from_id, $tg_name, $active_svc_ext . $__loy_line_ext_rpt, $nameloc['Service_location'], $balanceformatsell);
@@ -4071,7 +4071,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     $bal_after_fmt = number_format($Balance_prim);
     // نسخه 2.6.115: گزارش کانال باید مبلغ واقعا کسرشده (با تخفیف وفاداری/کد) را نشان دهد، نه قیمت خام محصول
     $price_fmt = number_format(intval($priceproduct));
-    $active_svc_buy = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
+    $active_svc_buy = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($from_id) : 0;
     // نسخه 2.6.118: خط سطح وفاداری زیر سرویس فعال در گزارش کانال خرید جدید (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
     $__loy_line_buy_rpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
     $text_report = sprintf($textbotlang['users']['Report']['reportbuy'], $username_ac, $price_fmt, $info_product['Volume_constraint'], $from_id, $username, $active_svc_buy . $__loy_line_buy_rpt, $user['Processing_value'], $bal_after_fmt);
@@ -4612,7 +4612,7 @@ if ($datain == "cart_to_offline" || $datain == "iranpay" || $datain == "sheba_of
     } catch (Throwable $e) {
         // نادیده
     }
-    $active_svc = function_exists('countUserActiveServices') ? countUserActiveServices($from_id) : 0;
+    $active_svc = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($from_id) : 0;
     // نسخه 2.6.116: خط سطح وفاداری زیر سرویس فعال در رسید واریزی (فقط اگر قابلیت روشن و کاربر واجد شرایط باشد)
     $__loy_line_rcpt = (function_exists('botLoyaltyAccountLine')) ? botLoyaltyAccountLine($from_id, true) : '';
     $textsendrasid = sprintf($textbotlang['users']['moeny']['cartresid'], $Processing_value, $from_id, $randomString, $username, $active_svc . $__loy_line_rcpt, $pay_note);
