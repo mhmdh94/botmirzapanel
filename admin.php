@@ -3308,10 +3308,55 @@ elseif (preg_match('/vieworderall_(\w+)/', $datain, $dataget)) {
     $OrderUsers = select("invoice", "*", "id_user", $iduser, "fetchAll");
     foreach ($OrderUsers as $OrderUser) {
         $timeacc = jdate('Y/m/d H:i:s', $OrderUser['time_sell']);
-        sendmessage($from_id, sprintf($textbotlang['Admin']['ManageUser']['Datails'], $OrderUser['id_invoice'], $OrderUser['Status'], $OrderUser['id_user'], $OrderUser['username'], $OrderUser['Service_location'], $OrderUser['name_product'], $OrderUser['price_product'], $OrderUser['Volume'], $OrderUser['Service_time'], $timeacc), null, 'HTML');
+        $__rmsvc_kb = json_encode([
+            'inline_keyboard' => [
+                [['text' => '❌ حذف سرویس', 'callback_data' => 'admrmsvc_' . $OrderUser['username']]],
+            ],
+        ], JSON_UNESCAPED_UNICODE);
+        sendmessage($from_id, sprintf($textbotlang['Admin']['ManageUser']['Datails'], $OrderUser['id_invoice'], $OrderUser['Status'], $OrderUser['id_user'], $OrderUser['username'], $OrderUser['Service_location'], $OrderUser['name_product'], $OrderUser['price_product'], $OrderUser['Volume'], $OrderUser['Service_time'], $timeacc), $__rmsvc_kb, 'HTML');
     }
     sendmessage($from_id, $textbotlang['Admin']['ManageUser']['SendOrder'], $keyboardadmin, 'HTML');
     step('home', $from_id);
+}
+#----------------[  remove service from order list (admin, with confirm)  ]------------------#
+elseif (preg_match('/admrmsvc_(\w+)/', $datain, $dataget)) {
+    $__rm_username = $dataget[1];
+    $__rm_kb = json_encode([
+        'inline_keyboard' => [
+            [
+                ['text' => '✅ بله، حذف کن', 'callback_data' => 'admrmsvcconfirm_' . $__rm_username],
+                ['text' => '↩️ انصراف', 'callback_data' => 'admrmsvccancel'],
+            ],
+        ],
+    ], JSON_UNESCAPED_UNICODE);
+    sendmessage($from_id, sprintf($textbotlang['Admin']['ManageUser']['ConfirmRemoveOrderService'], $__rm_username), $__rm_kb, 'HTML');
+} elseif ($datain == 'admrmsvccancel') {
+    deletemessage($from_id, $message_id);
+} elseif (preg_match('/admrmsvcconfirm_(\w+)/', $datain, $dataget)) {
+    $__rm_username = $dataget[1];
+    $__rm_nameloc = select("invoice", "*", "username", $__rm_username, "select");
+    if (!$__rm_nameloc || !is_array($__rm_nameloc)) {
+        deletemessage($from_id, $message_id);
+        sendmessage($from_id, $textbotlang['users']['status']['usernotfound'] ?? '❌ سرویس یافت نشد.', null, 'HTML');
+    } else {
+        try {
+            $ManagePanel->RemoveUser($__rm_nameloc['Service_location'], $__rm_nameloc['username']);
+        } catch (Throwable $__rm_e) {
+            error_log('admrmsvcconfirm RemoveUser: ' . $__rm_e->getMessage());
+        }
+        update('invoice', 'status', 'removebyuser', 'id_invoice', $__rm_nameloc['id_invoice']);
+        if (function_exists('sendChannelReport')) {
+            $__rm_text = sprintf(
+                $textbotlang['Admin']['Report']['NotifRemoveByUser'],
+                $__rm_nameloc['username'],
+                $__rm_nameloc['id_user'],
+                $__rm_nameloc['Service_location']
+            );
+            sendChannelReport('rpt_remove_user', $__rm_text);
+        }
+        deletemessage($from_id, $message_id);
+        sendmessage($from_id, $textbotlang['Admin']['ManageUser']['RemovedService'], null, 'HTML');
+    }
 }
 #----------------[  remove Discount   ]------------------#
 if ($text == $textbotlang['Admin']['Discount']['titlebtnremove']) {

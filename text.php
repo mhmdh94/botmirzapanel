@@ -1073,6 +1073,11 @@ $textbotlang['Admin']['ManageUser']['RemoveService'] = "🗑 <b>حذف سروی�
 در این بخش می‌توانید سرویسی داخل ربات حذف نمایید.
 برای حذف سرویس نام کاربری که داخل پنل ثبت شده بود را ارسال نمایید";
 $textbotlang['Admin']['ManageUser']['RemovedService'] = "✅ سرویس کاربر حذف شد.";
+$textbotlang['Admin']['ManageUser']['ConfirmRemoveOrderService'] = "⚠️ آیا از حذف این سرویس مطمئن هستید؟
+
+نام کاربری سرویس: <code>%s</code>
+
+❗️ این سرویس از پنل و ربات حذف میشود و قابل بازگشت نیست.";
 $textbotlang['Admin']['ManageUser']['DescriptionBlock'] = "✍️ دلیل مسدودی کاربر ذخیره شد";
 $textbotlang['Admin']['ManageUser']['GetIdUserunblock'] = "👤 آیدی عددی کاربر را ارسال کنید";
 $textbotlang['Admin']['ManageUser']['UserNotBlock'] = "ℹ️ <b>کاربر مسدود نیست</b>";
