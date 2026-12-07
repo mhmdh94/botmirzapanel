@@ -108,9 +108,7 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
                     $__admin_msg = "🚨 <b>خطای ربات</b>\n\n" . $__sec_show . $__msg_show
                         . ($__at_show !== '' ? "\n📍 <code>{$__at_show}</code>" : '');
                     if (strval($message) === 'NET telegram failed') {
-                        if (function_exists('sendChannelReport')) {
-                            sendChannelReport('rpt_tech_error', $__admin_msg);
-                        }
+                        // نسخه 2.6.155: خطای شبکه نه به ادمین و نه به کانال گزارش ارسال نمیشود - فقط در فایل لاگ ثبت میماند
                     } elseif (function_exists('sendmessage')) {
                         sendmessage($__main_admin, $__admin_msg, null, 'HTML');
                     }
