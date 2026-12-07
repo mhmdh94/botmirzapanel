@@ -3268,7 +3268,7 @@ function buildLoyaltyAdminKeyboard()
         $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
         $cnt = isset($tiersWithCount[$i]['count']) ? intval($tiersWithCount[$i]['count']) : null;
         $cnt_s = $cnt !== null ? " — 👥 {$cnt} کاربر" : '';
-        $rows[] = [['text' => "{$label} — حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف{$cnt_s}", 'callback_data' => 'adm_noop']];
+        $rows[] = [['text' => "حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف{$cnt_s}", 'callback_data' => 'adm_noop']];
         $rows[] = [
             ['text' => '✏️ تعداد سرویس', 'callback_data' => "loyaltyadm_set_min_{$i}"],
             ['text' => '✏️ درصد تخفیف', 'callback_data' => "loyaltyadm_set_pct_{$i}"],
