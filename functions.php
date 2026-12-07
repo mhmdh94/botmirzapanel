@@ -9835,6 +9835,43 @@ function botLogStats($path)
     return $out;
 }
 
+/** نسخه 2.6.154: متن خطوط خطا (نه فقط شمارش) برای دکمه «جزئیات خطاها» در سلامت ربات - حداکثر $limit خط آخر، 24 ساعت اخیر */
+function botLogErrorSample($path, $limit = 5)
+{
+    $out = [];
+    if (!is_file($path)) {
+        return $out;
+    }
+    $size = intval(@filesize($path));
+    $h = @fopen($path, 'rb');
+    if (!$h) {
+        return $out;
+    }
+    $len = 1500000;
+    if ($size > $len) {
+        fseek($h, -$len, SEEK_END);
+    }
+    $buf = strval(stream_get_contents($h));
+    fclose($h);
+    $since = time() - 86400;
+    foreach (explode("\n", $buf) as $ln) {
+        if (!preg_match('/^\[([^\]]+)\]/', $ln, $m)) {
+            continue;
+        }
+        $ts = @strtotime($m[1]);
+        if (!$ts || $ts < $since) {
+            continue;
+        }
+        if (stripos($ln, '[ERROR]') !== false || stripos($ln, 'fatal') !== false) {
+            $out[] = trim($ln);
+        }
+    }
+    if (count($out) > $limit) {
+        $out = array_slice($out, -$limit);
+    }
+    return $out;
+}
+
 function botFmtSize($b)
 {
     $b = intval($b);
@@ -10013,9 +10050,13 @@ function botHealthPage($note = '')
     $t .= "\n📄 <b>لاگ خطا (۲۴ ساعت اخیر)</b>\n";
     $t .= "• خطا: <b>" . number_format($l1['err'] + $l2['err']) . "</b> | هشدار: <b>" . number_format($l1['warn'] + $l2['warn']) . "</b>\n";
     $t .= "• حجم: ربات " . botFmtSize($l1['size']) . " | کرون " . botFmtSize($l2['size']) . " (بالای ۵ مگ خودکار جابه‌جا می‌شود)";
-    $kb = json_encode(['inline_keyboard' => [
-        [['text' => '📄 ۵۰ خط آخر لاگ', 'callback_data' => 'bothealth_log'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'bothealth']],
-    ]], JSON_UNESCAPED_UNICODE);
+    $__err_total = $l1['err'] + $l2['err'];
+    $__kb_rows = [];
+    if ($__err_total > 0) {
+        $__kb_rows[] = [['text' => '🔎 جزئیات خطاها', 'callback_data' => 'bothealth_errdetail']];
+    }
+    $__kb_rows[] = [['text' => '📄 ۵۰ خط آخر لاگ', 'callback_data' => 'bothealth_log'], ['text' => '🔄 بروزرسانی', 'callback_data' => 'bothealth']];
+    $kb = json_encode(['inline_keyboard' => $__kb_rows], JSON_UNESCAPED_UNICODE);
     return [$t, $kb];
 }
 

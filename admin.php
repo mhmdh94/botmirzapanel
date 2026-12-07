@@ -355,10 +355,34 @@ if (isset($text) && $text === ($textbotlang['Admin']['keyboardadmin']['bot_healt
     sendmessage($from_id, $__tx, $__kb, 'HTML');
     return;
 }
-if (isset($datain) && ($datain === 'bothealth' || $datain === 'bothealth_log') && in_array($from_id, $admin_ids)) {
+if (isset($datain) && ($datain === 'bothealth' || $datain === 'bothealth_log' || $datain === 'bothealth_errdetail') && in_array($from_id, $admin_ids)) {
     if ($datain === 'bothealth') {
         list($__tx, $__kb) = botHealthPage();
         Editmessagetext($from_id, $message_id, $__tx, $__kb);
+        return;
+    }
+    if ($datain === 'bothealth_errdetail') {
+        $__e1 = function_exists('botLogErrorSample') ? botLogErrorSample(__DIR__ . '/error_log', 5) : [];
+        $__dir2 = __DIR__ . '/cron';
+        $__e2 = function_exists('botLogErrorSample') ? botLogErrorSample($__dir2 . '/error_log', 5) : [];
+        $__all_err = array_merge($__e1, $__e2);
+        if (empty($__all_err)) {
+            telegram('answerCallbackQuery', ['callback_query_id' => $callback_query_id, 'text' => 'خطایی برای نمایش نیست ✅', 'show_alert' => true]);
+            return;
+        }
+        $__h = function ($s) {
+            return htmlspecialchars(strval($s), ENT_QUOTES, 'UTF-8');
+        };
+        $__et = "🔎 <b>جزئیات خطاهای ۲۴ ساعت اخیر</b>\n\n";
+        foreach ($__all_err as $__eln) {
+            $__eln = mb_substr($__eln, 0, 350);
+            $__et .= "<code>" . $__h($__eln) . "</code>\n\n";
+        }
+        $__et = mb_substr($__et, 0, 3800);
+        $__kbe = json_encode(['inline_keyboard' => [
+            [['text' => '↩️ بازگشت', 'callback_data' => 'bothealth']],
+        ]], JSON_UNESCAPED_UNICODE);
+        Editmessagetext($from_id, $message_id, $__et, $__kbe);
         return;
     }
     if (function_exists('isMainBotAdmin') && !isMainBotAdmin($from_id)) {
