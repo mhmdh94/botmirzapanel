@@ -3267,14 +3267,14 @@ function buildLoyaltyAdminKeyboard()
         $rows[] = [array_merge(['text' => "➖➖ {$label} ➖➖", 'callback_data' => 'adm_noop'], (!function_exists('botButtonColorsOn') || botButtonColorsOn()) ? ['style' => 'primary'] : [])];
         $pct_s = rtrim(rtrim(number_format($t['percent'], 2, '.', ''), '0'), '.');
         $cnt = isset($tiersWithCount[$i]['count']) ? intval($tiersWithCount[$i]['count']) : null;
-        $cnt_s = $cnt !== null ? " — 👥 {$cnt} کاربر" : '';
-        $rows[] = [['text' => "حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف{$cnt_s}", 'callback_data' => 'adm_noop']];
+        $cnt_btn_s = $cnt !== null ? " ({$cnt} کاربر)" : '';
+        $rows[] = [['text' => "حداقل {$t['min_services']} سرویس فعال — {$pct_s}٪ تخفیف", 'callback_data' => 'adm_noop']];
         $rows[] = [
             ['text' => '✏️ تعداد سرویس', 'callback_data' => "loyaltyadm_set_min_{$i}"],
             ['text' => '✏️ درصد تخفیف', 'callback_data' => "loyaltyadm_set_pct_{$i}"],
         ];
         $rows[] = [
-            ['text' => '👥 لیست کاربران این سطح', 'callback_data' => "loyaltyadm_users_{$i}"],
+            ['text' => "👥 لیست کاربران این سطح{$cnt_btn_s}", 'callback_data' => "loyaltyadm_users_{$i}"],
         ];
     }
     $rows[] = [['text' => '↩️ بازگشت به مالی', 'callback_data' => 'finance_menu_back']];
