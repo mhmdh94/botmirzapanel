@@ -538,13 +538,13 @@ function telegram($method, $datas = [])
     return $res;
 }
 
-function telegramRetry($method, $datas = [], $maxAttempts = 3)
+function telegramRetry($method, $datas = [], $maxAttempts = 5)
 {
     /**
      * تلاش مجدد روی خطای شبکه (timeout/DNS) بدون پیام اضافه به کاربر.
-     * حداکثر ۳ بار؛ بین خطاهای شبکه ~۱ ثانیه صبر.
+     * نسخه 2.6.156: حداکثر ۵ بار؛ بین خطاهای شبکه ~۱ ثانیه صبر.
      */
-    $maxAttempts = max(1, min(3, intval($maxAttempts)));
+    $maxAttempts = max(1, min(5, intval($maxAttempts)));
     $last = false;
     for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
         $last = telegram($method, $datas);
@@ -605,6 +605,51 @@ function telegramRetry($method, $datas = [], $maxAttempts = 3)
             @usleep($us);
         } else {
             @usleep(250000);
+        }
+    }
+    $__final_network = ($last === false || $last === null);
+    if (!$__final_network && is_array($last)) {
+        $__fd2 = '';
+        if (isset($last['description'])) {
+            $__fd2 = mb_strtolower(strval($last['description']), 'UTF-8');
+        }
+        if (
+            strpos($__fd2, 'timeout') !== false
+            || strpos($__fd2, 'timed out') !== false
+            || strpos($__fd2, 'resolve') !== false
+            || strpos($__fd2, 'connection') !== false
+            || strpos($__fd2, 'curl') !== false
+        ) {
+            $__final_network = true;
+        }
+    }
+    if ($__final_network && function_exists('sendChannelReport')) {
+        try {
+            $__rp_chat = is_array($datas) ? strval($datas['chat_id'] ?? '-') : '-';
+            $__rp_text = is_array($datas) ? strval($datas['text'] ?? ($datas['caption'] ?? '')) : '';
+            $__rp_text = mb_substr($__rp_text, 0, 200, 'UTF-8');
+            $__rp_text_h = htmlspecialchars($__rp_text, ENT_QUOTES, 'UTF-8');
+            $__rp_method_h = htmlspecialchars(strval($method), ENT_QUOTES, 'UTF-8');
+            $__rp_chat_h = htmlspecialchars($__rp_chat, ENT_QUOTES, 'UTF-8');
+            $__rp_at = '';
+            $__bt = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 4);
+            foreach ($__bt as $__frame) {
+                $__f = strval($__frame['file'] ?? '');
+                if ($__f === '' || substr($__f, -9) === 'botapi.php') {
+                    continue;
+                }
+                $__rp_at = basename($__f) . ':' . intval($__frame['line'] ?? 0);
+                break;
+            }
+            $__rp_at_h = htmlspecialchars($__rp_at, ENT_QUOTES, 'UTF-8');
+            $__rp_msg = "\u{1F6A8} <b>ارسال به تلگرام بعد از ۵ تلاش ناموفق ماند</b>\n\n"
+                . "\u{1F527} متد: <code>{$__rp_method_h}</code>\n"
+                . "\u{1F194} چت: <code>{$__rp_chat_h}</code>\n"
+                . ($__rp_at_h !== '' ? "\u{1F4CD} محل: <code>{$__rp_at_h}</code>\n" : '')
+                . ($__rp_text_h !== '' ? "\u{1F4DD} متن/محتوا:\n<code>{$__rp_text_h}</code>\n" : '')
+                . "\nاین عملیات تلگرام اجرا نشد — کاربر ممکن است پاسخ مربوطه را نگرفته باشد.";
+            sendChannelReport('rpt_tech_error', $__rp_msg);
+        } catch (Throwable $__rp_e) {
         }
     }
     // هیچ پیام خطایی به کاربر فرستاده نمی‌شود؛ فقط نتیجه برای caller
