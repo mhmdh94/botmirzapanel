@@ -1391,11 +1391,10 @@ function update_bot() {
     echo ""
     echo -e "\033[1;36m1)\033[0m Update ONLY main bot  (/var/www/html/mirzabotconfig)"
     echo -e "\033[1;36m2)\033[0m Update ALL bots      (main + additional bots)"
-    echo -e "\033[1;36m3)\033[0m Install specific version - ONLY main bot (rollback)"
-    echo -e "\033[1;36m4)\033[0m Install specific version - ALL bots (rollback)"
-    echo -e "\033[1;36m5)\033[0m Back to main menu"
+    echo -e "\033[1;36m3)\033[0m Install specific version (rollback)"
+    echo -e "\033[1;36m4)\033[0m Back to main menu"
     echo ""
-    read -p "Select [1-5]: " upd_choice
+    read -p "Select [1-4]: " upd_choice
 
     case "$upd_choice" in
         1)
@@ -1405,16 +1404,12 @@ function update_bot() {
             update_bot_targets "all"
             ;;
         3)
-            local _ref
+            local _ref _target
             _ref=$(select_update_ref) || return 0
-            update_bot_targets "main" "$_ref"
+            _target=$(select_update_target) || return 0
+            update_bot_targets "$_target" "$_ref"
             ;;
         4)
-            local _ref
-            _ref=$(select_update_ref) || return 0
-            update_bot_targets "all" "$_ref"
-            ;;
-        5)
             return 0
             ;;
         *)
@@ -1426,8 +1421,79 @@ function update_bot() {
     esac
 }
 
-# Pick a commit/tag to install (manual version / rollback). Prints the ref on stdout.
+# Ask: previous version or manual version. Prints the ref on stdout.
 function select_update_ref() {
+    echo "" >&2
+    echo -e "\033[1;36m1)\033[0m Previous version (one before latest)" >&2
+    echo -e "\033[1;36m2)\033[0m Enter version manually (pick from list or type commit hash)" >&2
+    echo -e "\033[1;36m3)\033[0m Cancel" >&2
+    local _vm
+    read -p "Select [1-3]: " _vm
+    case "$_vm" in
+        1)
+            local _json _prev _pmsg
+            _json=$(curl -fsS --max-time 15 -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/mhmdh94/botmirzapanel/commits?sha=main&per_page=2" 2>/dev/null)
+            if [ -n "$_json" ] && command -v python3 >/dev/null 2>&1; then
+                _prev=$(printf '%s' "$_json" | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+    print(d[1]["sha"] if len(d)>1 else "")
+except Exception:
+    print("")' 2>/dev/null)
+                _pmsg=$(printf '%s' "$_json" | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+    print(d[1]["commit"]["message"].splitlines()[0][:70] if len(d)>1 else "")
+except Exception:
+    print("")' 2>/dev/null)
+            fi
+            if [ -z "$_prev" ]; then
+                echo -e "\e[91mCould not get previous version from GitHub. Use manual option.\033[0m" >&2
+                return 1
+            fi
+            echo -e "\e[33mPrevious version: ${_prev:0:7}  $_pmsg\033[0m" >&2
+            local _c
+            read -p "Continue? [y/N]: " _c
+            [[ "$_c" =~ ^[Yy]$ ]] || return 1
+            echo "$_prev"
+            ;;
+        2)
+            select_update_ref_list
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+# Ask: all bots or one specific bot. Prints "all" or "dir:/path" on stdout.
+function select_update_target() {
+    local _all=() _d _i=2 _t
+    mapfile -t _all < <(list_mirza_bot_dirs all)
+    if [ ${#_all[@]} -eq 0 ]; then
+        echo -e "\e[91mNo bot installation found.\033[0m" >&2
+        return 1
+    fi
+    echo "" >&2
+    echo -e "\e[36mInstall this version on:\033[0m" >&2
+    echo -e "\033[1;36m1)\033[0m ALL bots" >&2
+    for _d in "${_all[@]}"; do
+        echo -e "\033[1;36m$_i)\033[0m $_d" >&2
+        _i=$((_i + 1))
+    done
+    read -p "Select [1-$((_i - 1))]: " _t
+    if [ "$_t" = "1" ]; then
+        echo "all"
+    elif [[ "$_t" =~ ^[0-9]+$ ]] && [ "$_t" -ge 2 ] && [ "$_t" -le $((_i - 1)) ]; then
+        echo "dir:${_all[$((_t - 2))]}"
+    else
+        echo -e "\e[91mInvalid option.\033[0m" >&2
+        return 1
+    fi
+}
+
+# Pick a commit/tag from list or typed hash. Prints the ref on stdout.
+function select_update_ref_list() {
     local api="https://api.github.com/repos/mhmdh94/botmirzapanel/commits?sha=main&per_page=15"
     local shas=() lines=() json
     echo "" >&2
@@ -1475,7 +1541,11 @@ for c in d:
 
 # List bot directories under /var/www/html that look like Mirza installs
 function list_mirza_bot_dirs() {
-    local mode="$1"  # main | all
+    local mode="$1"  # main | all | dir:/path
+    if [[ "$mode" == dir:* ]]; then
+        [ -d "${mode#dir:}" ] && echo "${mode#dir:}"
+        return 0
+    fi
     local dirs=()
     local main="/var/www/html/mirzabotconfig"
     local d
@@ -1778,7 +1848,8 @@ function update_bot_targets() {
     done
 
     # Refresh /root/install.sh + mirza link from main bot if present
-    if [ -f "/var/www/html/mirzabotconfig/install.sh" ]; then
+    # (not on manual version install - keeps the rollback menu available)
+    if [ "$ref" = "main" ] && [ -f "/var/www/html/mirzabotconfig/install.sh" ]; then
         sudo cp -f /var/www/html/mirzabotconfig/install.sh /root/install.sh 2>/dev/null || cp -f /var/www/html/mirzabotconfig/install.sh /root/install.sh
         ensure_mirza_cli 2>/dev/null || true
     fi
