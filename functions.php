@@ -6853,7 +6853,7 @@ function createDatabaseBackupFile()
     $mysqldump = trim(strval(@shell_exec('command -v mysqldump 2>/dev/null') ?: ''));
     if ($mysqldump !== '') {
         $cmd = escapeshellcmd($mysqldump)
-            . ' --single-transaction --quick --skip-lock-tables --default-character-set=utf8mb4'
+            . ' --single-transaction --quick --skip-lock-tables --skip-extended-insert --default-character-set=utf8mb4'
             . ' -u ' . escapeshellarg($user);
         if ($pass !== '') {
             $cmd .= ' -p' . escapeshellarg($pass);
@@ -6918,6 +6918,75 @@ function createDatabaseBackupFile()
 /**
  * بک‌آپ می‌گیرد و برای ادمین + کانال گزارش (در صورت تنظیم) می‌فرستد
  */
+/** v2.6.162: تست سلامت فایل بکاپ - کامل بودن، وجود همه جدولها، تعداد ردیف جدولهای اصلی */
+function verifyDatabaseBackupFile($path)
+{
+    global $pdo;
+    $out = ['ok' => false, 'problems' => [], 'tables' => []];
+    if (!is_file($path) || filesize($path) < 50) {
+        $out['problems'][] = 'فایل بکاپ وجود ندارد یا خالی است';
+        return $out;
+    }
+    $fh = @fopen($path, 'rb');
+    if (!$fh) {
+        $out['problems'][] = 'فایل بکاپ باز نشد';
+        return $out;
+    }
+    $counts = [];
+    $creates = [];
+    $last = '';
+    while (($ln = fgets($fh)) !== false) {
+        if (strncmp($ln, 'INSERT INTO `', 13) === 0) {
+            $e = strpos($ln, '`', 13);
+            if ($e !== false) {
+                $t = substr($ln, 13, $e - 13);
+                $counts[$t] = ($counts[$t] ?? 0) + 1;
+            }
+        } elseif (strncmp($ln, 'CREATE TABLE `', 14) === 0) {
+            $e = strpos($ln, '`', 14);
+            if ($e !== false) {
+                $creates[substr($ln, 14, $e - 14)] = true;
+            }
+        }
+        $tr = trim($ln);
+        if ($tr !== '') {
+            $last = $tr;
+        }
+    }
+    fclose($fh);
+    if (strpos($last, 'Dump completed') === false && strpos($last, 'FOREIGN_KEY_CHECKS=1') === false) {
+        $out['problems'][] = 'فایل ناقص است (انتهای بکاپ پیدا نشد)';
+    }
+    try {
+        $live = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+        $missing = [];
+        foreach ($live as $lt) {
+            if (!isset($creates[strval($lt)])) {
+                $missing[] = strval($lt);
+            }
+        }
+        if (!empty($missing)) {
+            $out['problems'][] = 'جدول در بکاپ نیست: ' . implode(', ', array_slice($missing, 0, 10));
+        }
+        foreach (['user', 'invoice', 'Payment_report'] as $kt) {
+            if (!in_array($kt, $live, true)) {
+                continue;
+            }
+            $lc = intval($pdo->query('SELECT COUNT(*) FROM `' . $kt . '`')->fetchColumn());
+            $bc = intval($counts[$kt] ?? 0);
+            $out['tables'][$kt] = [$lc, $bc];
+            $tol = max(5, intval(ceil($lc * 0.01)));
+            if (abs($lc - $bc) > $tol) {
+                $out['problems'][] = "ردیفهای {$kt}: بکاپ {$bc} / دیتابیس {$lc}";
+            }
+        }
+    } catch (Throwable $e) {
+        $out['problems'][] = 'خطا در مقایسه با دیتابیس: ' . $e->getMessage();
+    }
+    $out['ok'] = empty($out['problems']);
+    return $out;
+}
+
 function ensureDatabaseBackupSettings()
 {
     ensurePaySetting('backup_send_admin', '0');
@@ -7181,6 +7250,31 @@ function runDatabaseBackupAndSend($admin_chat_id = null, $force_admin_chat = fal
     }
     $path = $res['path'];
     $size = intval($res['size'] ?? @filesize($path));
+    $__vf = function_exists('verifyDatabaseBackupFile') ? verifyDatabaseBackupFile($path) : null;
+    $__vf_line = '';
+    if (is_array($__vf)) {
+        $__vf_parts = [];
+        foreach ($__vf['tables'] as $__vt => $__vc) {
+            $__vf_parts[] = "{$__vt}: {$__vc[1]}/{$__vc[0]}";
+        }
+        $__vf_tbl = !empty($__vf_parts) ? ' (' . implode(' | ', $__vf_parts) . ')' : '';
+        if (!empty($__vf['ok'])) {
+            $__vf_line = "\n✅ تست سلامت بکاپ: سالم" . $__vf_tbl;
+        } else {
+            $__vf_line = "\n⚠️ تست سلامت بکاپ: ناموفق";
+            if (function_exists('sendChannelReport')) {
+                $__vf_msg = "🚨 <b>تست سلامت بکاپ ناموفق بود</b>\n\n";
+                foreach ($__vf['problems'] as $__vp) {
+                    $__vf_msg .= '• ' . htmlspecialchars(strval($__vp), ENT_QUOTES, 'UTF-8') . "\n";
+                }
+                if ($__vf_tbl !== '') {
+                    $__vf_msg .= "\n📊 بکاپ/دیتابیس:" . htmlspecialchars($__vf_tbl, ENT_QUOTES, 'UTF-8');
+                }
+                $__vf_msg .= "\n\nفایل بکاپ همچنان ارسال میشود، ولی قبل از اتکا به آن بررسیاش کنید.";
+                sendChannelReport('rpt_tech_error', $__vf_msg);
+            }
+        }
+    }
     $size_h = $size >= 1048576
         ? (round($size / 1048576, 2) . ' MB')
         : (round($size / 1024, 1) . ' KB');
@@ -7189,6 +7283,7 @@ function runDatabaseBackupAndSend($admin_chat_id = null, $force_admin_chat = fal
         . "📦 حجم: {$size_h}\n"
         . "🕐 " . date('Y-m-d H:i:s');
 
+    $caption_plain .= $__vf_line;
     $sent_admin = false;
     $sent_channel = false;
     $targets_admin = [];
