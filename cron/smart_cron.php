@@ -97,6 +97,7 @@ if ($total <= 0) {
 $stmt = $pdo->prepare(
     "SELECT * FROM invoice
      WHERE username IS NOT NULL AND username != '' AND id_invoice > ?
+       AND (status IS NULL OR status NOT IN ('removebyuser','removedbyadmin','disabledn','failed','unpaid','missing_in_panel'))
      ORDER BY id_invoice ASC
      LIMIT " . intval($limit)
 );
@@ -152,11 +153,12 @@ foreach ($rows as $row) {
 
     // --- فقط پاک‌سازی فاکتور غایب (بدون پیام اخطار حجم/زمان) ---
     if ($do_clean && isPanelUserMissing($dataUser)) {
-        $del = $pdo->prepare("DELETE FROM invoice WHERE username = ? AND Service_location = ? LIMIT 1");
-        $del->execute([$username, $location]);
+        // v2.6.161: keep sales history - mark as missing instead of deleting (hidden from user's service list)
+        $del = $pdo->prepare("UPDATE invoice SET status = 'missing_in_panel' WHERE id_invoice = ? LIMIT 1");
+        $del->execute([$row['id_invoice']]);
         $pdo->prepare("DELETE FROM smart_cron_state WHERE username = ? AND service_location = ?")->execute([$username, $location]);
         smartCronDebugLog(
-            "🗑 فاکتور حذف شد (یوزر در پنل نبود)\n"
+            "🗑 فاکتور غیرفعال شد (یوزر در پنل نبود - سابقه فروش حفظ شد)\n"
             . "👤 یوزرنیم: <code>{$username}</code>
 "
             . "📍 پنل: {$location}
