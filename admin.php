@@ -3429,6 +3429,10 @@ if (isset($datain) && ($datain === 'rmsvc_no' || preg_match('/^rmsvc_ok_([A-Za-z
         Editmessagetext($from_id, $message_id, "⚠️ این سرویس قبلاً حذف شده یا پیدا نشد.", json_encode(['inline_keyboard' => []]));
         return;
     }
+    if (in_array(strtolower(strval($info_product['Status'] ?? $info_product['status'] ?? '')), ['removedbyadmin', 'removebyuser'], true)) {
+        Editmessagetext($from_id, $message_id, "\u{26A0}\u{FE0F} " . 'این سرویس قبلاً حذف شده است.', json_encode(['inline_keyboard' => []]));
+        return;
+    }
     $__su = strval($info_product['username']);
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $info_product['Service_location'], "select");
     if (is_array($marzban_list_get)) {
@@ -3437,7 +3441,8 @@ if (isset($datain) && ($datain === 'rmsvc_no' || preg_match('/^rmsvc_ok_([A-Za-z
             $ManagePanel->RemoveUser($marzban_list_get['name_panel'], $__su);
         }
     }
-    $stmt = $pdo->prepare("DELETE FROM invoice WHERE id_invoice = ?");
+    // v2.6.163: keep sales history - mark removed instead of deleting
+    $stmt = $pdo->prepare("UPDATE invoice SET status = 'removedbyadmin' WHERE id_invoice = ?");
     $stmt->execute([strval($info_product['id_invoice'])]);
     $__rm_user = htmlspecialchars($__su, ENT_QUOTES, 'UTF-8');
     Editmessagetext($from_id, $message_id, ($textbotlang['Admin']['ManageUser']['RemovedService'] ?? '✅ سرویس حذف شد') . "\n👤 یوزرنیم سرویس: <code>{$__rm_user}</code>", json_encode(['inline_keyboard' => [[['text' => '🔙 مدیریت کاربران', 'callback_data' => 'nav_user']]]], JSON_UNESCAPED_UNICODE));
