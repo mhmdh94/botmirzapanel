@@ -1391,9 +1391,11 @@ function update_bot() {
     echo ""
     echo -e "\033[1;36m1)\033[0m Update ONLY main bot  (/var/www/html/mirzabotconfig)"
     echo -e "\033[1;36m2)\033[0m Update ALL bots      (main + additional bots)"
-    echo -e "\033[1;36m3)\033[0m Back to main menu"
+    echo -e "\033[1;36m3)\033[0m Install specific version - ONLY main bot (rollback)"
+    echo -e "\033[1;36m4)\033[0m Install specific version - ALL bots (rollback)"
+    echo -e "\033[1;36m5)\033[0m Back to main menu"
     echo ""
-    read -p "Select [1-3]: " upd_choice
+    read -p "Select [1-5]: " upd_choice
 
     case "$upd_choice" in
         1)
@@ -1403,6 +1405,16 @@ function update_bot() {
             update_bot_targets "all"
             ;;
         3)
+            local _ref
+            _ref=$(select_update_ref) || return 0
+            update_bot_targets "main" "$_ref"
+            ;;
+        4)
+            local _ref
+            _ref=$(select_update_ref) || return 0
+            update_bot_targets "all" "$_ref"
+            ;;
+        5)
             return 0
             ;;
         *)
@@ -1412,6 +1424,53 @@ function update_bot() {
             return 0
             ;;
     esac
+}
+
+# Pick a commit/tag to install (manual version / rollback). Prints the ref on stdout.
+function select_update_ref() {
+    local api="https://api.github.com/repos/mhmdh94/botmirzapanel/commits?sha=main&per_page=15"
+    local shas=() lines=() json
+    echo "" >&2
+    echo -e "\e[36mRecent versions (newest first):\033[0m" >&2
+    json=$(curl -fsS --max-time 15 -H 'Accept: application/vnd.github+json' "$api" 2>/dev/null)
+    if [ -n "$json" ] && command -v python3 >/dev/null 2>&1; then
+        mapfile -t lines < <(printf '%s' "$json" | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    d=[]
+for c in d:
+    m=c["commit"]["message"].splitlines()[0][:70]
+    t=c["commit"]["committer"]["date"][:16].replace("T"," ")
+    print(c["sha"]+"\t"+t+"  "+m)' 2>/dev/null)
+    fi
+    if [ ${#lines[@]} -gt 0 ]; then
+        local i=1 l
+        for l in "${lines[@]}"; do
+            local _sha="${l%%$'\t'*}"
+            shas+=("$_sha")
+            echo -e "  \033[1;36m$i)\033[0m ${_sha:0:7}  ${l#*$'\t'}" >&2
+            i=$((i + 1))
+        done
+    else
+        echo -e "\e[93m  (could not load list from GitHub - enter commit hash manually)\033[0m" >&2
+    fi
+    echo "" >&2
+    local ans
+    read -p "Enter number from list, or commit hash / tag (empty = cancel): " ans
+    ans=$(echo "$ans" | tr -d '[:space:]')
+    [ -z "$ans" ] && return 1
+    if [[ "$ans" =~ ^[0-9]{1,2}$ ]] && [ "$ans" -ge 1 ] && [ "$ans" -le ${#shas[@]} ]; then
+        ans="${shas[$((ans - 1))]}"
+    fi
+    if ! [[ "$ans" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo -e "\e[91mInvalid version.\033[0m" >&2
+        return 1
+    fi
+    echo -e "\e[33mSelected version: $ans\033[0m" >&2
+    read -p "Continue? [y/N]: " _c
+    [[ "$_c" =~ ^[Yy]$ ]] || return 1
+    echo "$ans"
 }
 
 # List bot directories under /var/www/html that look like Mirza installs
@@ -1608,6 +1667,7 @@ function sync_bot_files_from_source() {
 # Core: update one or all bots
 function update_bot_targets() {
     local mode="$1"  # main | all
+    local ref="${2:-main}"  # branch / commit / tag (manual version)
 
     mapfile -t BOT_LIST < <(list_mirza_bot_dirs "$mode")
     # حذف خطوط خالی
@@ -1633,7 +1693,12 @@ function update_bot_targets() {
     echo ""
     echo -e "\e[36mStarting bot file update (skipping apt upgrade)...\033[0m"
 
-    ZIP_URL="https://github.com/mhmdh94/botmirzapanel/archive/refs/heads/main.zip"
+    if [ "$ref" = "main" ]; then
+        ZIP_URL="https://github.com/mhmdh94/botmirzapanel/archive/refs/heads/main.zip"
+    else
+        ZIP_URL="https://github.com/mhmdh94/botmirzapanel/archive/$ref.zip"
+        echo -e "\e[33mInstalling specific version: $ref\033[0m"
+    fi
     TEMP_DIR="/tmp/mirzabot_update_$$"
     BACKUP_ROOT="/root/mirza_update_backups/$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$TEMP_DIR" "$BACKUP_ROOT"
