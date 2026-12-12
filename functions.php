@@ -11518,6 +11518,13 @@ function ensureResellerWarnStateTable()
                 $pdo->exec("ALTER TABLE reseller_admin_warn_state ADD COLUMN last_data_limit BIGINT NOT NULL DEFAULT 0 AFTER last_level");
             }
         } catch (Throwable $e2) {}
+        // v2.6.164: dedupe flag for 100% quota alert to bot admins
+        try {
+            $chk2 = $pdo->query("SHOW COLUMNS FROM reseller_admin_warn_state LIKE 'full_notified'");
+            if ($chk2 && !$chk2->fetch()) {
+                $pdo->exec("ALTER TABLE reseller_admin_warn_state ADD COLUMN full_notified TINYINT NOT NULL DEFAULT 0");
+            }
+        } catch (Throwable $e3) {}
     } catch (Throwable $e) {}
 }
 
@@ -11606,7 +11613,7 @@ function processResellerVolumeWarnings()
                     }
                 }
 
-                $st2 = $pdo->prepare("SELECT last_level, last_data_limit FROM reseller_admin_warn_state WHERE admin_username = ? LIMIT 1");
+                $st2 = $pdo->prepare("SELECT last_level, last_data_limit, full_notified FROM reseller_admin_warn_state WHERE admin_username = ? LIMIT 1");
                 $st2->execute([$pa]);
                 $row_st = $st2->fetch(PDO::FETCH_ASSOC);
                 $prev = intval($row_st['last_level'] ?? 0);
@@ -11643,6 +11650,31 @@ function processResellerVolumeWarnings()
                 }
 
                 // کاهش درصد (مثلاً بعد از افزایش حجم که در اجرای قبل دیده شد)
+                // v2.6.164: 100% used -> notify bot admins once (reset when usage drops below 100%)
+                $__full_prev = intval($row_st['full_notified'] ?? 0);
+                if ($pct >= 100 && $__full_prev === 0) {
+                    $__aids = select("admin", "id_admin", null, null, "FETCH_COLUMN");
+                    $__pn = is_array($panel) ? strval(parse_url(strval($panel['url_panel'] ?? ''), PHP_URL_HOST) ?: ($panel['name_panel'] ?? '')) : strval($panel);
+                    $__lg = round($limit / (1024 ** 3), 2);
+                    $__fmsg = "🚫 <b>حجم پنل ادمین تمام شد</b>\n\n"
+                        . "🛠 ادمین پنل: <code>" . htmlspecialchars($pa, ENT_QUOTES, 'UTF-8') . "</code>\n"
+                        . "📍 پنل: <code>" . htmlspecialchars($__pn, ENT_QUOTES, 'UTF-8') . "</code>\n"
+                        . "👤 کاربر ربات: <code>{$uid}</code>\n"
+                        . "📊 مصرف: <b>100٪</b> از {$__lg} گیگ";
+                    if (is_array($__aids)) {
+                        foreach ($__aids as $__aid) {
+                            sendmessage($__aid, $__fmsg, null, 'HTML');
+                        }
+                    }
+                    try {
+                        $pdo->prepare("UPDATE reseller_admin_warn_state SET full_notified = 1 WHERE admin_username = ?")->execute([$pa]);
+                    } catch (Throwable $e) {}
+                } elseif ($pct < 100 && $__full_prev === 1) {
+                    try {
+                        $pdo->prepare("UPDATE reseller_admin_warn_state SET full_notified = 0 WHERE admin_username = ?")->execute([$pa]);
+                    } catch (Throwable $e) {}
+                }
+
                 if ($hit < $prev) {
                     try {
                         $pdo->prepare(
