@@ -4340,6 +4340,7 @@ if (preg_match('/rejectremoceserviceadmin-(\w+)/', $datain, $dataget)) {
         telegram('editMessageReplyMarkup', ['chat_id' => $from_id, 'message_id' => $__card, 'reply_markup' => json_encode(['inline_keyboard' => [
             [['text' => '❌ رد شد', 'callback_data' => 'none']],
             [['text' => '👤 اطلاعات کاربر', 'callback_data' => 'userinfo_pay_' . intval($nameloc['id_user'] ?? 0)]],
+            [['text' => '💸 اصلاح: بازگشت وجه', 'callback_data' => 'remoceserviceadmin-' . $__rj_user] + ((!function_exists('botButtonColorsOn') || botButtonColorsOn()) ? ['style' => 'success'] : [])],
         ]], JSON_UNESCAPED_UNICODE)]);
     }
     update("user", "Processing_value_tow", "0", "id", $from_id);
@@ -4350,7 +4351,8 @@ if (preg_match('/rejectremoceserviceadmin-(\w+)/', $datain, $dataget)) {
 } elseif (preg_match('/remoceserviceadmin-(\w+)/', $datain, $dataget)) {
     $username = $dataget[1];
     $requestcheck = select("cancel_service", "*", "username", $username, "select");
-    if ($requestcheck['status'] == "accept" || $requestcheck['status'] == "reject") {
+    // v2.6.166: after an accidental reject, refund is still allowed (only block if already accepted)
+    if (($requestcheck['status'] ?? '') == "accept") {
         telegram(
             'answerCallbackQuery',
             array(
@@ -4441,7 +4443,7 @@ if (preg_match('/rejectremoceserviceadmin-(\w+)/', $datain, $dataget)) {
         return;
     }
     // قفل اتمیک: اگر ادمین دیگری همزمان بررسی کرده باشد، دوباره پول برنگردد
-    $__claim = $pdo->prepare("UPDATE cancel_service SET status = 'accept' WHERE username = ? AND status = 'waiting'");
+    $__claim = $pdo->prepare("UPDATE cancel_service SET status = 'accept' WHERE username = ? AND status IN ('waiting','reject')");
     $__claim->execute([$__svc]);
     step("home", $from_id);
     if ($__claim->rowCount() < 1) {
