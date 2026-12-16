@@ -4419,7 +4419,9 @@ if (preg_match('/rejectremoceserviceadmin-(\w+)/', $datain, $dataget)) {
         if ($__am[1] === 'cancel') {
             step("home", $from_id);
             update("user", "Processing_value_tow", "0", "id", $from_id);
-            Editmessagetext($from_id, $message_id, "↩️ <b>بررسی لغو شد</b>\n\nدرخواست حذف همچنان در انتظار بررسی است.", json_encode(['inline_keyboard' => []]));
+            $__cs = select("cancel_service", "status", "username", strval($user['Processing_value'] ?? ''), "select");
+            $__cs_txt = (is_array($__cs) && ($__cs['status'] ?? '') === 'reject') ? 'درخواست حذف همچنان رد شده باقی میماند.' : 'درخواست حذف همچنان در انتظار بررسی است.';
+            Editmessagetext($from_id, $message_id, "↩️ <b>بررسی لغو شد</b>\n\n" . $__cs_txt, json_encode(['inline_keyboard' => []]));
             return;
         }
         $__amt = intval($__am[1]);
