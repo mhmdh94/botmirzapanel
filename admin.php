@@ -5027,7 +5027,7 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
         sendmessage($from_id, '🔙 لغو شد.', $keyboardadmin, 'HTML');
         return;
     }
-    $text = strtolower($text);
+    // v2.6.170: حروف بزرگ/کوچک یوزرنیم دست نخورده بماند؛ پنل به آن حساس است
     if (!preg_match('/^\w{3,32}$/', $text)) {
         sendmessage($from_id, $textbotlang['users']['status']['Invalidusername'], $backuser, 'html');
         return;
