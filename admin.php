@@ -5032,7 +5032,9 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
         sendmessage($from_id, $textbotlang['users']['status']['Invalidusername'], $backuser, 'html');
         return;
     }
-    if (in_array($text, $usernameinvoice)) {
+    // v2.6.169: فقط سرویسهای هنوز فعال (نه حذف/لغوشده) مانع افزودن دستی شوند
+    $__chk_active = select("invoice", "*", "username", $text, "select");
+    if (is_array($__chk_active) && !in_array(strtolower(strval($__chk_active['Status'] ?? $__chk_active['status'] ?? '')), ['removebyuser', 'removedbyadmin'], true)) {
         sendmessage($from_id, $textbotlang['Admin']['addorder']['user_exits'], null, 'HTML');
         return;
     }
