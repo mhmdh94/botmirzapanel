@@ -5022,6 +5022,11 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     sendmessage($from_id, $textbotlang['Admin']['addorder']['onestep'], $backadmin, 'HTML');
     step('getusernameconfig', $from_id);
 } elseif ($user['step'] == "getusernameconfig") {
+    if (isset($text) && is_string($text) && $text === ($textbotlang['Admin']['Back-Adminment'] ?? '___')) {
+        step('home', $from_id);
+        sendmessage($from_id, '🔙 لغو شد.', $keyboardadmin, 'HTML');
+        return;
+    }
     $text = strtolower($text);
     if (!preg_match('/^\w{3,32}$/', $text)) {
         sendmessage($from_id, $textbotlang['users']['status']['Invalidusername'], $backuser, 'html');
@@ -5035,10 +5040,25 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     sendmessage($from_id, $textbotlang['Admin']['addorder']['getname_panel'], $json_list_marzban_panel, 'HTML');
     step('getnamepanelconfig', $from_id);
 } elseif ($user['step'] == "getnamepanelconfig") {
+    if (isset($text) && is_string($text) && $text === ($textbotlang['Admin']['Back-Adminment'] ?? '___')) {
+        step('home', $from_id);
+        sendmessage($from_id, '🔙 لغو شد.', $keyboardadmin, 'HTML');
+        return;
+    }
+    $__panel_chk = select("marzban_panel", "*", "name_panel", $text, "select");
+    if (!is_array($__panel_chk)) {
+        sendmessage($from_id, '❌ پنل انتخابشده معتبر نیست. دوباره از لیست انتخاب کنید.', $json_list_marzban_panel, 'HTML');
+        return;
+    }
     savedata("save", "name_panel", $text);
     sendmessage($from_id, $textbotlang['Admin']['addorder']['get_product'], $json_list_product_list_admin, 'HTML');
     step('stependforaddorder', $from_id);
 } elseif ($user['step'] == "stependforaddorder") {
+    if (isset($text) && is_string($text) && $text === ($textbotlang['Admin']['Back-Adminment'] ?? '___')) {
+        step('home', $from_id);
+        sendmessage($from_id, '🔙 لغو شد.', $keyboardadmin, 'HTML');
+        return;
+    }
     $userdata = json_decode($user['Processing_value'], true);
     $sql = "SELECT * FROM product  WHERE name_product = :name_product AND (Location = :location OR Location = '/all') LIMIT 1";
     $stmt = $pdo->prepare($sql);
@@ -5046,7 +5066,43 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     $stmt->bindParam(':location', $userdata['name_panel'], PDO::PARAM_STR);
     $stmt->execute();
     $info_product = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($info_product)) {
+        sendmessage($from_id, '❌ محصول انتخابشده معتبر نیست. دوباره از لیست انتخاب کنید.', $json_list_product_list_admin, 'HTML');
+        return;
+    }
     $panel = select("marzban_panel", "*", "name_panel", $userdata['name_panel'], "select");
+    if (!is_array($panel)) {
+        step('home', $from_id);
+        sendmessage($from_id, '❌ پنل انتخابشده معتبر نیست. دوباره از لیست انتخاب کنید.', $keyboardadmin, 'HTML');
+        return;
+    }
+    // v2.6.168: بررسی وجود واقعی یوزرنیم روی خودِ پنل (نه فقط دیتابیس ربات)
+    global $ManagePanel;
+    $__du = $ManagePanel->DataUser($userdata['name_panel'], $userdata['username']);
+    if (!is_array($__du) || ($__du['status'] ?? '') === 'Unsuccessful') {
+        $__h = function ($v) { return htmlspecialchars(strval($v), ENT_QUOTES, 'UTF-8'); };
+        sendmessage(
+            $from_id,
+            "❌ <b>یوزرنیم روی این پنل پیدا نشد</b>\n\n"
+            . "🔑 یوزرنیم: <code>" . $__h($userdata['username']) . "</code>\n"
+            . "📍 پنل: <code>" . $__h($userdata['name_panel']) . "</code>\n"
+            . (!empty($__du['msg']) ? "ℹ️ " . $__h($__du['msg']) . "\n" : "")
+            . "\nابتدا مطمئن شوید این یوزرنیم دقیقاً مطابق پنل تایپ شده، سپس دوباره تلاش کنید.",
+            $keyboardadmin,
+            'HTML'
+        );
+        step('home', $from_id);
+        return;
+    }
+    // حجم و تاریخ انقضای واقعی را از خودِ پنل میخوانیم، نه از پیشفرض محصول
+    $__real_limit_bytes = floatval($__du['data_limit'] ?? 0);
+    $__real_expire = intval($__du['expire'] ?? 0);
+    $__volume_gb = $__real_limit_bytes > 0 ? round($__real_limit_bytes / (1024 ** 3), 2) : floatval($info_product['Volume_constraint'] ?? 0);
+    if ($__real_expire > 0) {
+        $__service_time = max(0, intval(ceil(($__real_expire - time()) / 86400)));
+    } else {
+        $__service_time = intval($info_product['Service_time'] ?? 0);
+    }
     $date = time();
     $randomString = bin2hex(random_bytes(2));
     $stmt = $pdo->prepare("INSERT IGNORE INTO invoice (id_user, id_invoice, username, time_sell, Service_location, name_product, price_product, Volume, Service_time, Status) VALUES (:id_user, :id_invoice, :username, :time_sell, :Service_location, :name_product, :price_product, :Volume, :Service_time, :Status)");
@@ -5058,11 +5114,25 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     $stmt->bindParam(':Service_location', $userdata['name_panel'], PDO::PARAM_STR);
     $stmt->bindParam(':name_product', $info_product['name_product'], PDO::PARAM_STR);
     $stmt->bindParam(':price_product', $info_product['price_product'], PDO::PARAM_STR);
-    $stmt->bindParam(':Volume', $info_product['Volume_constraint'], PDO::PARAM_STR);
-    $stmt->bindParam(':Service_time', $info_product['Service_time'], PDO::PARAM_STR);
+    $stmt->bindParam(':Volume', $__volume_gb, PDO::PARAM_STR);
+    $stmt->bindParam(':Service_time', $__service_time, PDO::PARAM_STR);
     $stmt->bindParam(':Status', $Status, PDO::PARAM_STR);
     $stmt->execute();
-    sendmessage($from_id, $textbotlang['Admin']['addorder']['added_order'], $keyboardadmin, 'HTML');
+    if ($stmt->rowCount() < 1) {
+        sendmessage($from_id, '❌ ثبت سفارش ناموفق بود (احتمالاً این سرویس قبلاً ثبت شده است).', $keyboardadmin, 'HTML');
+        step('home', $from_id);
+        return;
+    }
+    $__h2 = function ($v) { return htmlspecialchars(strval($v), ENT_QUOTES, 'UTF-8'); };
+    sendmessage(
+        $from_id,
+        $textbotlang['Admin']['addorder']['added_order'] . "\n\n"
+        . "🔑 یوزرنیم: <code>" . $__h2($userdata['username']) . "</code>\n"
+        . "📦 حجم ثبتشده: <b>" . $__volume_gb . "</b> گیگ\n"
+        . ($__real_expire > 0 ? "⏳ مدت باقیمانده: <b>" . $__service_time . "</b> روز (بر اساس انقضای واقعی پنل)\n" : "⏳ مدت: <b>" . $__service_time . "</b> روز (پیشفرض محصول — پنل تاریخ انقضا نداشت)\n"),
+        $keyboardadmin,
+        'HTML'
+    );
     step('home', $from_id);
 }
 
