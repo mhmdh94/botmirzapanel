@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.171";
+$version = "2.6.172";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -204,7 +204,7 @@ if (($setting['status_verify'] == "1" && intval($user['verify']) == 0) && !in_ar
 // v2.6.171: گیت «تأیید معرف قبلی» — کاملاً مجزا از سیستم مشارکت در فروش/پورسانت.
 // فقط کاربرانی که همین الان برای اولینبار ساخته شدند و از لینک مشارکت در فروش نیامدهاند را قفل میکند.
 if (function_exists('botRequirePrevUserGate') && !in_array($from_id, $admin_ids)) {
-    if (botRequirePrevUserGate($from_id, $user, $text, $datain, $username)) {
+    if (botRequirePrevUserGate($from_id, $user, $text, $datain, $username, $__user_existed_before)) {
         return;
     }
 }
