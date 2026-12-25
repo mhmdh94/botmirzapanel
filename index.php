@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.181";
+$version = "2.6.182";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3187,7 +3187,12 @@ if ($text == $datatextbot['text_support'] || $text == "/support" || $datain == "
             $user['step'] = 'home';
             return;
         }
-        sendmessage($from_id, (function_exists('getEditableBotText') ? getEditableBotText('msg_support_sent', $textbotlang['users']['support']['sendmessageadmin']) : $textbotlang['users']['support']['sendmessageadmin']), $keyboard, 'HTML');
+        // v2.6.182: اگر کاربر هنوز توسط گیت «تاییدمعرفقبلی» قفل است، کیبورد اصلی نباید نمایش داده شود
+        $__support_sent_kb = $keyboard;
+        if (is_array($user) && intval($user['prev_user_locked'] ?? 0) === 1 && intval($user['prev_user_check'] ?? 0) !== 1) {
+            $__support_sent_kb = json_encode(['remove_keyboard' => true]);
+        }
+        sendmessage($from_id, (function_exists('getEditableBotText') ? getEditableBotText('msg_support_sent', $textbotlang['users']['support']['sendmessageadmin']) : $textbotlang['users']['support']['sendmessageadmin']), $__support_sent_kb, 'HTML');
         if (function_exists('ensureSupportPendingTable')) {
             ensureSupportPendingTable();
             global $pdo;
