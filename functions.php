@@ -4970,7 +4970,7 @@ function botSupportUserStats($uid)
 
 function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
 {
-    global $pdo, $textbotlang, $keyboardadmin;
+    global $pdo, $textbotlang, $keyboardadmin, $setting;
     $target_user_id = intval($target_user_id);
     $admin_id = intval($admin_id);
     if ($target_user_id <= 0 || $admin_id <= 0) {
@@ -5021,6 +5021,7 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
     $h = function ($v) {
         return htmlspecialchars(strval($v), ENT_QUOTES, 'UTF-8');
     };
+    $__prevuser_feature_on = (isset($setting['require_prev_user']) && strval($setting['require_prev_user']) === '1');
     $keyboardmanage = ['inline_keyboard' => [
         [
             ['text' => '➕ افزایش موجودی', 'callback_data' => "addbalanceuser_" . $uid],
@@ -5038,6 +5039,7 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
             ['text' => '🧪 محدودیت اکانت تست', 'callback_data' => "limitusertest_" . $uid],
             ['text' => '📱 تأیید دستی شماره', 'callback_data' => "confirmnumber_" . $uid],
         ],
+        // v2.6.188_STEP3
         // v2.6.171: تایید دستی قابلیت "تایید معرف قبلی" توسط ادمین (مجزا از مشارکت در فروش)
         (intval($u['prev_user_check'] ?? 0) === 1
             ? [['text' => '🚫 لغو تایید معرف قبلی', 'callback_data' => "prevuserun_" . $uid]]
@@ -5055,6 +5057,17 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
             ['text' => '✉️ ارسال پیام به کاربر', 'callback_data' => "Response_" . $uid],
         ],
     ]];
+    // v2.6.188: ردیف «تایید/لغو دستی معرف قبلی» فقط وقتی قابلیت require_prev_user روشن است باقی میماند
+    if (!$__prevuser_feature_on) {
+        $keyboardmanage['inline_keyboard'] = array_values(array_filter($keyboardmanage['inline_keyboard'], function ($__row) {
+            foreach ($__row as $__btn) {
+                if (isset($__btn['callback_data']) && (strpos($__btn['callback_data'], 'prevuserok_') === 0 || strpos($__btn['callback_data'], 'prevuserun_') === 0)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+    }
 
     if (function_exists('ensureUserCartAutoColumn')) {
         ensureUserCartAutoColumn();
