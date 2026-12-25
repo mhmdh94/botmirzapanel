@@ -7420,6 +7420,9 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
             $user['prev_user_locked'] = 1;
         } catch (Throwable $e) {
         }
+        // v2.6.181: کیبورد پایین صفحه (منوی اصلی) باید تا تایید نشدن کاربر مخفی بماند؛
+        // یک پیام نامرئی یکبار برای حذف آن ارسال میشود (تلگرام اجازه ترکیب inline_keyboard و remove_keyboard در یک پیام را نمیدهد)
+        sendmessage($from_id, "\xE2\x80\x8C", json_encode(['remove_keyboard' => true]), 'HTML');
     }
     if (!isset($text) || !is_string($text) || trim($text) === '' || strpos(trim($text), '/') === 0) {
         sendmessage($from_id, $ask_text, $kb_support, 'HTML');
