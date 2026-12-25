@@ -4847,6 +4847,10 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
             $valuenew = "1";
         }
         update("setting", "status_verify", $valuenew);
+    } elseif ($type == "require_prev_user") {
+        // v2.6.171: روشن/خاموش قابلیت «تأیید معرف قبلی» — کاملاً مجزا از مشارکت در فروش
+        $valuenew = ($value == "1") ? "0" : "1";
+        update("setting", "require_prev_user", $valuenew);
     } elseif ($type == "category") {
         if ($value == "1") {
             $valuenew = "0";
@@ -4964,6 +4968,28 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     $__uv_msg = ($textbotlang['Admin']['ManageUser']['unverifyed'] ?? '✅ احراز هویت برداشته شد')
         . "\n🆔 کاربر: <code>{$__uv_id}</code>";
     sendmessage($from_id, $__uv_msg, $keyboardadmin, 'HTML');
+    step('home', $from_id);
+} elseif (preg_match('/prevuserok_(\w+)/', $datain, $dataget)) {
+    $iduser = $dataget[1];
+    $__ppu = select("user", "*", "id", $iduser, "select");
+    if (is_array($__ppu) && intval($__ppu['prev_user_check'] ?? 0) === 1) {
+        sendmessage($from_id, 'این کاربر از قبل تایید شده است.', $backadmin, 'HTML');
+        return;
+    }
+    $pdo->prepare("UPDATE user SET prev_user_check = '1', prev_user_verified_by = 'admin' WHERE id = :id")->execute([':id' => $iduser]);
+    $__pu_id = htmlspecialchars(strval($iduser), ENT_QUOTES, 'UTF-8');
+    sendmessage($from_id, "✅ تایید معرف قبلی به صورت دستی انجام شد.\n🆔 کاربر: <code>{$__pu_id}</code>", $keyboardadmin, 'HTML');
+    step('home', $from_id);
+} elseif (preg_match('/prevuserun_(\w+)/', $datain, $dataget)) {
+    $iduser = $dataget[1];
+    $__ppu = select("user", "*", "id", $iduser, "select");
+    if (is_array($__ppu) && intval($__ppu['prev_user_check'] ?? 0) === 0) {
+        sendmessage($from_id, 'تایید معرف قبلی برای این کاربر از قبل غیرفعال است.', $backadmin, 'HTML');
+        return;
+    }
+    $pdo->prepare("UPDATE user SET prev_user_check = '0', prev_user_verified_by = '' WHERE id = :id")->execute([':id' => $iduser]);
+    $__pu_id2 = htmlspecialchars(strval($iduser), ENT_QUOTES, 'UTF-8');
+    sendmessage($from_id, "🚫 تایید معرف قبلی برای این کاربر لغو شد.\n🆔 کاربر: <code>{$__pu_id2}</code>", $keyboardadmin, 'HTML');
     step('home', $from_id);
 } elseif ($text == '📁 مدیریت دسته‌بندی' || $text == $textbotlang['Admin']['category']['add'] || $text == $textbotlang['Admin']['category']['remove']) {
     if (function_exists('adminCategoriesListKeyboard')) {

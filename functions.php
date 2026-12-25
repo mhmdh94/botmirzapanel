@@ -5038,6 +5038,11 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
             ['text' => '🧪 محدودیت اکانت تست', 'callback_data' => "limitusertest_" . $uid],
             ['text' => '📱 تأیید دستی شماره', 'callback_data' => "confirmnumber_" . $uid],
         ],
+        // v2.6.171: تایید دستی قابلیت "تایید معرف قبلی" توسط ادمین (مجزا از مشارکت در فروش)
+        (intval($u['prev_user_check'] ?? 0) === 1
+            ? [['text' => '🚫 لغو تایید معرف قبلی', 'callback_data' => "prevuserun_" . $uid]]
+            : [['text' => '🔓 تایید دستی معرف قبلی', 'callback_data' => "prevuserok_" . $uid]]
+        ),
         [
             ['text' => '🛍 سرویس‌های کاربر', 'callback_data' => "vieworderall_" . $uid],
             ['text' => '🛒 افزودن دستی سفارش', 'callback_data' => "addordermanualـ" . $uid],
@@ -6237,6 +6242,7 @@ function reportChannelTypes()
         'rpt_reseller_warn' => '⚠️ هشدار حجم پنل ریسلر',
         'rpt_reseller_volume' => '📦 خرید حجم پنل ریسلر',
         'rpt_newuser' => '👤 کاربر جدید',
+        'rpt_prevuser_verified' => '🔒 تأیید معرف قبلی',
         'rpt_admin_action' => '🛡 تغییرات حساس ادمین',
         'rpt_broadcast' => '📨 پیام همگانی',
         'rpt_tech_error' => '🚨 خطاهای فنی',
@@ -6254,7 +6260,7 @@ function ensureReportChannelSettings()
         return;
     }
     $done = true;
-    $defaults = ['rpt_newuser' => '0'];
+    $defaults = ['rpt_newuser' => '0', 'rpt_prevuser_verified' => '0'];
     // نسخه 2.5.4: بررسی کلیدها حداکثر هر ۶ ساعت (کاهش کوئری در هر گزارش)
     $__ck = __DIR__ . '/cron/rpt_keys.ok';
     $__sig = md5(implode(',', array_keys(reportChannelTypes())));
@@ -7369,6 +7375,69 @@ function runDatabaseBackupAndSend($admin_chat_id = null, $force_admin_chat = fal
 function runManualDatabaseBackupAndSend($admin_chat_id)
 {
     return runDatabaseBackupAndSend($admin_chat_id, true);
+}
+
+// v2.6.171: قابلیت "تایید معرف قبلی" - کاملا مجزا از سیستم مشارکت در فروش/پورسانت.
+// فقط کاربر تازه‌وارد (نه عضو قدیمی) و فقط وقتی قابلیت روشن باشد را قفل می‌کند.
+// خروجی true یعنی پردازش فعلی باید متوقف شود (return در index.php)؛ false یعنی ادامه بده.
+function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username)
+{
+    global $pdo, $setting, $admin_ids, $textbotlang;
+    if (!isset($setting['require_prev_user']) || strval($setting['require_prev_user']) !== '1') {
+        return false;
+    }
+    if (!is_array($user) || intval($user['prev_user_check'] ?? 0) === 1) {
+        return false;
+    }
+    // دکمه پشتیبانی همیشه باز است
+    if (isset($datain) && $datain === 'support') {
+        return false;
+    }
+    $kb_support = json_encode(['inline_keyboard' => [[['text' => (($textbotlang['users']['status']['Support'] ?? null) ?: '\xF0\x9F\x8E\x9F \xD9\xBE\xD8\xB4\xD8\xAA\xDB\x8C\xD8\xA8\xD8\xA7\xD9\x86\xDB\x8C'), 'callback_data' => 'support']]]], JSON_UNESCAPED_UNICODE);
+    $ask_text = "\xF0\x9F\x94\x92 \xD9\x82\xD8\xA8\xD9\x84 \xD8\xA7\xD8\xB2 \xD8\xA7\xD8\xB3\xD8\xAA\xD9\x81\xD8\xA7\xD8\xAF\xD9\x87 \xD8\xA7\xD8\xB2 \xD8\xB1\xD8\xA8\xD8\xA7\xD8\xAA\x060\x0C\n\n\xDB\x8C\xD9\x88\xD8\xB2\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85 \xD8\xAA\xD9\x84\xDA\xAF\xD8\xB1\xD8\xA7\xD9\x85 \xDA\xA9\xD8\xB3\xDB\x8C \xDA\xA9\xD9\x87 \xD8\xB1\xD8\xA8\xD8\xA7\xD8\xAA \xD8\xB1\xD8\xA7 \xD8\xA8\xD9\x87 \xD8\xB4\xD9\x85\xD8\xA7 \xD8\xAF\xD8\xA7\xD8\xAF\x0C \xD8\xB1\xD8\xA7 \xD8\xA8\xD9\x81\xD8\xB1\xD8\xB3\xD8\xAA\xDB\x8C\xD8\xAF.\n(\xD8\xA8\xD8\xAF\xD9\x88\xD9\x86 @)";
+    $err_text = "\xE2\x9D\x8C \xD8\xA7\xDB\x8C\xD9\x86 \xDB\x8C\xD9\x88\xD8\xB2\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85 \xD8\xAF\xD8\xB1 \xD8\xB1\xD8\xA8\xD8\xA7\xD8\xAA \xD9\xBE\xDB\x8C\xD8\xAF\xD8\xA7 \xD9\x86\xD8\xB4\xD8\xAF. \xD8\xAF\xD9\x88\xD8\xA8\xD8\xA7\xD8\xB1\xD9\x87 \xD8\xA7\xD9\x85\xD8\xAA\xD8\xAD\xD8\xA7\xD9\x86 \xDA\xA9\xD9\x86\xDB\x8C\xD8\xA7 \xD8\xA8\xD9\x87 \xD9\xBE\xD8\xB4\xD8\xAA\xDB\x8C\xD8\xA8\xD8\xA7\xD9\x86\xDB\x8C \xD9\xBE\xDB\x8C\xD8\xA7\xD9\x85 \xD8\xAF\xD9\x87\xDB\x8C\xD8\xAF.";
+    if (!isset($text) || !is_string($text) || trim($text) === '' || strpos(trim($text), '/') === 0) {
+        sendmessage($from_id, $ask_text, $kb_support, 'HTML');
+        return true;
+    }
+    $cand = ltrim(trim($text), '@');
+    if (!preg_match('/^\w{3,32}$/', $cand)) {
+        sendmessage($from_id, $err_text, $kb_support, 'HTML');
+        return true;
+    }
+    try {
+        $st = $pdo->prepare("SELECT id, username FROM user WHERE LOWER(username) = LOWER(:u) AND id != :me LIMIT 1");
+        $st->execute([':u' => $cand, ':me' => $from_id]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        $row = false;
+    }
+    if (!is_array($row) || empty($row['id'])) {
+        sendmessage($from_id, $err_text, $kb_support, 'HTML');
+        return true;
+    }
+    // معتبر: کاربر قدیمی با این یوزرنیم پیدا شد
+    $real_username = strval($row['username']);
+    try {
+        $pdo->prepare("UPDATE user SET prev_user_check = '1', prev_user_verified_by = :u WHERE id = :id")
+            ->execute([':u' => $real_username, ':id' => $from_id]);
+    } catch (Throwable $e) {
+    }
+    $user['prev_user_check'] = 1;
+    $user['prev_user_verified_by'] = $real_username;
+    $ok_text = "\xE2\x9C\x85 \xD8\xAA\xD8\xA7\xDB\x8C\xDB\x8C\xD8\xAF \xD8\xB4\xD8\xAF\x0C \xD8\xAE\xD9\x88\xD8\xB4 \xD8\xA7\xD9\x88\xD9\x85\xD8\xAF\xDB\x8C\xD8\xAF!";
+    sendmessage($from_id, $ok_text, null, 'HTML');
+    $uname_disp = ($username && $username !== 'none') ? ('@' . $username) : strval($from_id);
+    $admin_text = "\xF0\x9F\x94\x92 <b>\xD8\xAA\xD8\xA7\xDB\x8C\xDB\x8C\xD8\xAF \xD9\x85\xD8\xB9\xD8\xB1\xD9\x81 \xD9\x82\xD8\xA8\xD9\x84\xDB\x8C</b>\n\n\xDA\xA9\xD8\xA7\xD8\xB1\xD8\xA8\xD8\xB1 \xD8\xAC\xD8\xAF\xDB\x8C\xD8\xAF: <a href=\"tg://user?id={$from_id}\">{$uname_disp}</a> ({$from_id})\n\xD9\x85\xD8\xB9\xD8\xB1\xD9\x81: @{$real_username}";
+    if (is_array($admin_ids)) {
+        foreach ($admin_ids as $aid) {
+            sendmessage($aid, $admin_text, null, 'HTML');
+        }
+    }
+    if (function_exists('sendChannelReport')) {
+        sendChannelReport('rpt_prevuser_verified', $admin_text);
+    }
+    return false;
 }
 
 
@@ -9629,6 +9698,7 @@ function botFeatureGroups()
             ['get_number', 'get_number', '0', '📱 احراز شماره موبایل'],
             ['iran_number', 'iran_number', '0', '🇮🇷 فقط شماره ایرانی'],
             ['verify', 'status_verify', '0', '🛂 احراز هویت (تأیید ادمین)'],
+            ['require_prev_user', 'require_prev_user', '0', '🔒 تأیید معرف قبلی (کاربر جدید)'],
         ]],
         ['🛒 فروش', [
             ['status_buy', 'status_buy', '1', '🛒 خرید سرویس جدید'],

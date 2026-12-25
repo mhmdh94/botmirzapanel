@@ -40,6 +40,9 @@ try {
     else {
         addFieldToTable($tableName, 'affiliatescount', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'verify', '0',"VARCHAR(50)");
+        // v2.6.171: قابلیت «تأیید معرف قبلی» — کاملاً مجزا از سیستم مشارکت در فروش/پورسانت
+        addFieldToTable($tableName, 'prev_user_check', '0',"VARCHAR(5)");
+        addFieldToTable($tableName, 'prev_user_verified_by', '',"VARCHAR(255)");
         addFieldToTable($tableName, 'affiliates', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'message_count', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'last_message_time', '0',"VARCHAR(100)");
@@ -137,6 +140,8 @@ $connect->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_us
     } else {
         addFieldToTable($tableName, 'copy_cart', '0',"VARCHAR(20)");
         addFieldToTable($tableName, 'status_verify', '0',"VARCHAR(50)");
+        // v2.6.171: روشن/خاموش قابلیت «تأیید معرف قبلی» (پیشفرض خاموش)
+        addFieldToTable($tableName, 'require_prev_user', '0',"VARCHAR(5)");
         addFieldToTable($tableName, 'statuscategory', '1',"VARCHAR(50)");
         addFieldToTable($tableName, 'force_channel', '1',"VARCHAR(20)");
         addFieldToTable($tableName, 'show_balance', '0',"VARCHAR(20)");

@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.170";
+$version = "2.6.171";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -91,6 +91,8 @@ if (!in_array($from_id, $users_ids) && intval($from_id) != 0) {
         ]
     ]);
     $newuser = sprintf($textbotlang['Admin']['ManageUser']['NewUserMessage'], $first_name, $username, $from_id, $from_id);
+    // v2.6.171: اگر کاربر جدید از لینک مشارکت در فروش آمده باشد، گیت «تأیید معرف قبلی» از او چیزی نمیپرسد
+    $__came_via_affiliate_link = false;
     // اگر با لینک مشارکت در فروش آمده، فقط در این حالت معرف را بنویس
     if (isset($text) && is_string($text) && strpos($text, "/start ") === 0) {
         $token = trim(str_replace("/start ", "", $text));
@@ -110,6 +112,8 @@ if (!in_array($from_id, $users_ids) && intval($from_id) != 0) {
             if ($inv_user !== '') {
                 $newuser .= " ({$inv_user})";
             }
+            // v2.6.171: ورود از لینک مشارکت در فروش = معرف از قبل مشخص است، گیت «تأیید معرف قبلی» لازم نیست
+            $__came_via_affiliate_link = true;
         }
     }
     foreach ($admin_ids as $admin) {
@@ -140,20 +144,23 @@ if (intval($from_id) != 0) {
 
         } while ($stmt_check->fetchColumn());
 
+        // v2.6.171: اگر از لینک مشارکت در فروش آمده، نیازی به «تأیید معرف قبلی» ندارد (از قبل معرف مشخص است)
+        $__prev_user_check_init = $__came_via_affiliate_link ? '1' : '0';
         $stmt = $pdo->prepare(
             "INSERT IGNORE INTO user
                 (id, ref_code, step, limit_usertest, User_Status, number, Balance,
                 pagenumber, username, message_count, last_message_time,
-                affiliatescount, affiliates, verify)
+                affiliatescount, affiliates, verify, prev_user_check)
             VALUES
                 (:from_id, :ref_code, 'none', :limit_usertest_all, 'Active', 'none', '0',
-                '1', :username, '0', '0', '0', '0', :verify)"
+                '1', :username, '0', '0', '0', '0', :verify, :prev_user_check_init)"
         );
         $stmt->bindParam(':ref_code', $ref_code);
         $stmt->bindParam(':verify', $verify);
         $stmt->bindParam(':from_id', $from_id);
         $stmt->bindParam(':limit_usertest_all', $setting['limit_usertest_all']);
         $stmt->bindParam(':username', $username, PDO::PARAM_STR);
+        $stmt->bindParam(':prev_user_check_init', $__prev_user_check_init);
         $stmt->execute();
     }
 }
@@ -194,6 +201,13 @@ if (($setting['status_verify'] == "1" && intval($user['verify']) == 0) && !in_ar
     return;
 }
 ;
+// v2.6.171: گیت «تأیید معرف قبلی» — کاملاً مجزا از سیستم مشارکت در فروش/پورسانت.
+// فقط کاربرانی که همین الان برای اولینبار ساخته شدند و از لینک مشارکت در فروش نیامدهاند را قفل میکند.
+if (function_exists('botRequirePrevUserGate') && !in_array($from_id, $admin_ids)) {
+    if (botRequirePrevUserGate($from_id, $user, $text, $datain, $username)) {
+        return;
+    }
+}
 $channels = array();
 $helpdata = select("help", "*");
 $datatextbotget = select("textbot", "*", null, null, "fetchAll");
