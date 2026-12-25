@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.174";
+$version = "2.6.175";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -144,16 +144,18 @@ if (intval($from_id) != 0) {
 
         } while ($stmt_check->fetchColumn());
 
-        // v2.6.171: اگر از لینک مشارکت در فروش آمده، نیازی به «تأیید معرف قبلی» ندارد (از قبل معرف مشخص است)
+        // v2.6.175: فقط کاربر کاملاً تازهساز (همین INSERT) ممکن است نیاز به گیت داشته باشد؛
+        // اگر از لینک مشارکت در فروش آمده، از همان ابتدا معاف است (prev_user_exempt=1)؛ در غیر این صورت 0 (باید گیت را رد کند)
         $__prev_user_check_init = $__came_via_affiliate_link ? '1' : '0';
+        $__prev_user_exempt_init = $__came_via_affiliate_link ? '1' : '0';
         $stmt = $pdo->prepare(
             "INSERT IGNORE INTO user
                 (id, ref_code, step, limit_usertest, User_Status, number, Balance,
                 pagenumber, username, message_count, last_message_time,
-                affiliatescount, affiliates, verify, prev_user_check)
+                affiliatescount, affiliates, verify, prev_user_check, prev_user_exempt)
             VALUES
                 (:from_id, :ref_code, 'none', :limit_usertest_all, 'Active', 'none', '0',
-                '1', :username, '0', '0', '0', '0', :verify, :prev_user_check_init)"
+                '1', :username, '0', '0', '0', '0', :verify, :prev_user_check_init, :prev_user_exempt_init)"
         );
         $stmt->bindParam(':ref_code', $ref_code);
         $stmt->bindParam(':verify', $verify);
@@ -161,6 +163,7 @@ if (intval($from_id) != 0) {
         $stmt->bindParam(':limit_usertest_all', $setting['limit_usertest_all']);
         $stmt->bindParam(':username', $username, PDO::PARAM_STR);
         $stmt->bindParam(':prev_user_check_init', $__prev_user_check_init);
+        $stmt->bindParam(':prev_user_exempt_init', $__prev_user_exempt_init);
         $stmt->execute();
     }
 }

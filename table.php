@@ -43,6 +43,8 @@ try {
         // v2.6.171: قابلیت «تأیید معرف قبلی» — کاملاً مجزا از سیستم مشارکت در فروش/پورسانت
         addFieldToTable($tableName, 'prev_user_check', '0',"VARCHAR(5)");
         addFieldToTable($tableName, 'prev_user_verified_by', '',"VARCHAR(255)");
+        // v2.6.175: کاربرانی که قبل از این آپدیت در ربات بودند، برای همیشه از گیت معاف میشوند (مقدار پیشفرض 1 هنگام ساخت ستون)
+        addFieldToTable($tableName, 'prev_user_exempt', '1',"VARCHAR(5)");
         addFieldToTable($tableName, 'affiliates', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'message_count', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'last_message_time', '0',"VARCHAR(100)");

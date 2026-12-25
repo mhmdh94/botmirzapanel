@@ -7386,12 +7386,17 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
     if (!isset($setting['require_prev_user']) || strval($setting['require_prev_user']) !== '1') {
         return false;
     }
-    // v2.6.172: فقط کاربری که همین الان (در همین درخواست) برای اولینبار ساخته شده قفل میشود؛
-    // کاربر قدیمی هرگز وارد این گیت نمیشود، حتی اگر prev_user_check او 0 باشد (مثلا بعد از افزودن ستون جدید)
-    if ($user_existed_before) {
+    if (!is_array($user)) {
         return false;
     }
-    if (!is_array($user) || intval($user['prev_user_check'] ?? 0) === 1) {
+    // v2.6.175: معیار معافیت یک پرچم دائمی روی خودِ کاربر است (prev_user_exempt)، نه اینکه
+    // «آیا این کاربر قبل از همین درخواست در دیتابیس وجود داشت» — آن معیار فقط برای درخواست اول درست بود
+    // و از درخواست دوم به بعد باعث میشد هر کاربر (حتی تازهوارد) برای همیشه معاف شود. همچنین این پرچم
+    // با دکمه «لغو تایید دستی» ادمین هم صفر میشود تا واقعاً دوباره قفل شود.
+    if (intval($user['prev_user_exempt'] ?? 0) === 1) {
+        return false;
+    }
+    if (intval($user['prev_user_check'] ?? 0) === 1) {
         return false;
     }
     // دکمه پشتیبانی همیشه باز است

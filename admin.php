@@ -4987,7 +4987,8 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
         sendmessage($from_id, 'تایید معرف قبلی برای این کاربر از قبل غیرفعال است.', $backadmin, 'HTML');
         return;
     }
-    $pdo->prepare("UPDATE user SET prev_user_check = '0', prev_user_verified_by = '' WHERE id = :id")->execute([':id' => $iduser]);
+    // v2.6.175: لغو تایید دستی باید prev_user_exempt را هم صفر کند، وگرنه کاربری که از قبل "قدیمی" محسوب میشده دوباره برای همیشه معاف میماند
+    $pdo->prepare("UPDATE user SET prev_user_check = '0', prev_user_verified_by = '', prev_user_exempt = '0' WHERE id = :id")->execute([':id' => $iduser]);
     $__pu_id2 = htmlspecialchars(strval($iduser), ENT_QUOTES, 'UTF-8');
     sendmessage($from_id, "🚫 تایید معرف قبلی برای این کاربر لغو شد.\n🆔 کاربر: <code>{$__pu_id2}</code>", $keyboardadmin, 'HTML');
     step('home', $from_id);
