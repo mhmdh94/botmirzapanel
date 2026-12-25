@@ -7389,14 +7389,14 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
     if (!is_array($user)) {
         return false;
     }
-    // v2.6.175: معیار معافیت یک پرچم دائمی روی خودِ کاربر است (prev_user_exempt)، نه اینکه
-    // «آیا این کاربر قبل از همین درخواست در دیتابیس وجود داشت» — آن معیار فقط برای درخواست اول درست بود
-    // و از درخواست دوم به بعد باعث میشد هر کاربر (حتی تازهوارد) برای همیشه معاف شود. همچنین این پرچم
-    // با دکمه «لغو تایید دستی» ادمین هم صفر میشود تا واقعاً دوباره قفل شود.
-    if (intval($user['prev_user_exempt'] ?? 0) === 1) {
+    // تایید شده (یوزرنیم درست یا تایید دستی ادمین) -- همیشه آزاد
+    if (intval($user['prev_user_check'] ?? 0) === 1) {
         return false;
     }
-    if (intval($user['prev_user_check'] ?? 0) === 1) {
+    // v2.6.176: اگر این کاربر قبلاً صراحتاً وارد گیت شده و پیام سوال را دیده (prev_user_locked=1)،
+    // باید قفل بماند حتی اگر prev_user_exempt به هر دلیلی (مثلاً یک migration آینده که به اشتباه
+    // آن را برای کل جدول 1 میکند) دوباره 1 شده باشد. این یک محافظ غیرقابلدورزدن است.
+    if (intval($user['prev_user_locked'] ?? 0) !== 1 && intval($user['prev_user_exempt'] ?? 0) === 1) {
         return false;
     }
     // دکمه پشتیبانی همیشه باز است
@@ -7407,6 +7407,15 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
     $kb_support = json_encode(['inline_keyboard' => [[['text' => $__support_label, 'callback_data' => 'support']]]], JSON_UNESCAPED_UNICODE);
     $ask_text = "\xF0\x9F\x94\x92\x20\xD9\x84\xD8\xB7\xD9\x81\xD8\xA7\x20\xD8\xAC\xD9\x87\xD8\xAA\x20\xD8\xA7\xD8\xAD\xD8\xB1\xD8\xA7\xD8\xB2\x20\xD9\x87\xD9\x88\xDB\x8C\xD8\xAA\xD8\x8C\x20\xD8\xA2\xDB\x8C\xD8\xAF\xDB\x8C\x20\xD8\xAA\xD9\x84\xDA\xAF\xD8\xB1\xD8\xA7\xD9\x85\x20\xD9\x85\xD8\xB9\xD8\xB1\xD9\x81\x20\xD8\xAE\xD9\x88\xD8\xAF\xD8\xAA\xD9\x88\xD9\x86\x20\xD8\xB1\xD9\x88\x20\xD8\xB1\xD8\xA8\xD8\xA7\xD8\xAA\x20\xD8\xB1\xD9\x88\x20\xD8\xA8\xD9\x81\xD8\xB1\xD8\xB3\xD8\xAA\xDB\x8C\xD9\x86\x2E";
     $err_text = "\xE2\x9D\x8C \xD8\xA7\xDB\x8C\xD9\x86 \xDB\x8C\xD9\x88\xD8\xB2\xD8\xB1\xD9\x86\xD8\xA7\xD9\x85 \xD8\xAF\xD8\xB1 \xD8\xB1\xD8\xA8\xD8\xA7\xD8\xAA \xD9\xBE\xDB\x8C\xD8\xAF\xD8\xA7 \xD9\x86\xD8\xB4\xD8\xAF. \xD8\xAF\xD9\x88\xD8\xA8\xD8\xA7\xD8\xB1\xD9\x87 \xD8\xA7\xD9\x85\xD8\xAA\xD8\xAD\xD8\xA7\xD9\x86 \xDA\xA9\xD9\x86\xDB\x8C\xD8\xA7 \xD8\xA8\xD9\x87 \xD9\xBE\xD8\xB4\xD8\xAA\xDB\x8C\xD8\xA8\xD8\xA7\xD9\x86\xDB\x8C \xD9\xBE\xDB\x8C\xD8\xA7\xD9\x85 \xD8\xAF\xD9\x87\xDB\x8C\xD8\xAF.";
+    // v2.6.176: از همینجا به بعد کاربر صراحتاً وارد گیت شده؛ این پرچم غیرقابلبازگشت ثبت میشود
+    // تا حتی اگر prev_user_exempt بعداً به اشتباه دوباره 1 شود، این کاربر همچنان قفل بماند
+    if (intval($user['prev_user_locked'] ?? 0) !== 1) {
+        try {
+            $pdo->prepare("UPDATE user SET prev_user_locked = '1' WHERE id = :id")->execute([':id' => $from_id]);
+            $user['prev_user_locked'] = 1;
+        } catch (Throwable $e) {
+        }
+    }
     if (!isset($text) || !is_string($text) || trim($text) === '' || strpos(trim($text), '/') === 0) {
         sendmessage($from_id, $ask_text, $kb_support, 'HTML');
         return true;
