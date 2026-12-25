@@ -7382,7 +7382,7 @@ function runManualDatabaseBackupAndSend($admin_chat_id)
 // خروجی true یعنی پردازش فعلی باید متوقف شود (return در index.php)؛ false یعنی ادامه بده.
 function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $user_existed_before = true)
 {
-    global $pdo, $setting, $admin_ids, $textbotlang;
+    global $pdo, $setting, $admin_ids, $textbotlang, $datatextbot;
     if (!isset($setting['require_prev_user']) || strval($setting['require_prev_user']) !== '1') {
         return false;
     }
@@ -7464,7 +7464,10 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
     $user['prev_user_check'] = 1;
     $user['prev_user_verified_by'] = $real_username;
     $ok_text = "\xE2\x9C\x85\x20\xD8\xAA\xD8\xA7\xDB\x8C\xDB\x8C\xD8\xAF\x20\xD8\xB4\xD8\xAF\xD8\x8C\x20\xD8\xAE\xD9\x88\xD8\xB4\x20\xD8\xA7\xD9\x88\xD9\x85\xD8\xAF\xDB\x8C\xD8\xAF\x21";
-    sendmessage($from_id, $ok_text, null, 'HTML');
+    // v2.6.186: بعد از تایید موفق، کیبورد اصلی منو باید دوباره نشان داده شود
+    // (قبلاً با remove_keyboard حذف شده بود و کاربر هیچ دکمهای نمیدید)
+    $__ok_kb = function_exists('buildUserMainKeyboard') ? buildUserMainKeyboard($from_id, $datatextbot ?? null, $setting, $admin_ids) : null;
+    sendmessage($from_id, $ok_text, $__ok_kb, 'HTML');
     $uname_disp = ($username && $username !== 'none') ? ('@' . $username) : strval($from_id);
     $admin_text = "\xF0\x9F\x94\x92 <b>\xD8\xAA\xD8\xA7\xDB\x8C\xDB\x8C\xD8\xAF \xD9\x85\xD8\xB9\xD8\xB1\xD9\x81 \xD9\x82\xD8\xA8\xD9\x84\xDB\x8C</b>\n\n\xDA\xA9\xD8\xA7\xD8\xB1\xD8\xA8\xD8\xB1 \xD8\xAC\xD8\xAF\xDB\x8C\xD8\xAF: <a href=\"tg://user?id={$from_id}\">{$uname_disp}</a> ({$from_id})\n\xD9\x85\xD8\xB9\xD8\xB1\xD9\x81: @{$real_username}";
     if (is_array($admin_ids)) {
