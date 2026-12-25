@@ -7420,9 +7420,12 @@ function botRequirePrevUserGate($from_id, &$user, $text, $datain, $username, $us
             $user['prev_user_locked'] = 1;
         } catch (Throwable $e) {
         }
-        // v2.6.181: کیبورد پایین صفحه (منوی اصلی) باید تا تایید نشدن کاربر مخفی بماند؛
-        // یک پیام نامرئی یکبار برای حذف آن ارسال میشود (تلگرام اجازه ترکیب inline_keyboard و remove_keyboard در یک پیام را نمیدهد)
-        sendmessage($from_id, "\xE2\x80\x8C", json_encode(['remove_keyboard' => true]), 'HTML');
+        // v2.6.183: کیبورد پایین صفحه (منوی اصلی) باید تا تایید نشدن کاربر مخفی بماند.
+        // نسخه قبلی از یک کاراکتر نامرئی (Zero Width) استفاده میکرد که تلگرام آن را متن خالی
+        // در نظر میگرفت و با خطای 400 (text must be non-empty) رد میکرد -- همین باعث میشد
+        // پیام اصلاً ارسال نشود و کیبورد قبلی کاربر (مثلاً خرید اشتراک) دست نخورده و قابل کلیک بماند.
+        // به جای کاراکتر نامرئی، از یک نویسه واقعی و قابل مشاهده استفاده میشود.
+        sendmessage($from_id, "\xF0\x9F\x94\x92", json_encode(['remove_keyboard' => true]), 'HTML');
     }
     if (!isset($text) || !is_string($text) || trim($text) === '' || strpos(trim($text), '/') === 0) {
         sendmessage($from_id, $ask_text, $kb_support, 'HTML');
