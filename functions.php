@@ -7716,7 +7716,7 @@ function buildSmartCronAdminKeyboard()
     $rows[] = $hdr('💬 — پیامهای خودکار —');
     $rows[] = [['text' => (smartCronFlag('smart_test_followup', '0') ? $on : $off) . ' پیام بعد از پایان اکانت تست', 'callback_data' => 'smartcron_toggle_tf']];
     $rows[] = [['text' => (smartCronFlag('smart_onhold_guide', '0') ? $on : $off) . ' راهنمای اتصال (24 ساعت وصل نشده)', 'callback_data' => 'smartcron_toggle_og']];
-    $rows[] = [['text' => (smartCronFlag('smart_rcpt_remind', '0') ? $on : $off) . ' یادآوری رسید بررسینشده (30 دقیقه)', 'callback_data' => 'smartcron_toggle_rr']];
+    $rows[] = [['text' => (smartCronFlag('smart_rcpt_remind', '0') ? $on : $off) . ' یادآوری رسید بررسی نشده (30 دقیقه)', 'callback_data' => 'smartcron_toggle_rr']];
     $row_wb = [['text' => (smartCronFlag('smart_winback', '0') ? $on : $off) . ' کد برگشت مشتری (تمدیدنکرده)', 'callback_data' => 'smartcron_toggle_wb']];
     $rows[] = $row_wb;
     if (smartCronFlag('smart_winback', '0')) {
