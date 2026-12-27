@@ -12492,12 +12492,12 @@ function botCodeExists($input, $list)
 }
 
 /** نسخه 2.6.20: دکمه پرداخت حداقل مبلغ زیر پیام مبلغ دلخواه */
-function botMinDepositKeyboard($min)
+function botMinDepositKeyboard($min, $show_min_btn = true)
 {
     global $textbotlang;
     $min = intval($min);
     $rows = [];
-    if ($min > 0) {
+    if ($min > 0 && $show_min_btn) {
         // نسخه 2.6.97: اعداد دکمه با ارقام انگلیسی (قبلاً به فارسی تبدیل میشد)
         $minLabel = number_format($min);
         $rows[] = [['text' => '💰 پرداخت حداقل مبلغ · ' . $minLabel . ' تومان', 'callback_data' => 'dep_min_go']];
