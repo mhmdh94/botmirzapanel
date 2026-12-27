@@ -206,7 +206,8 @@ $keyboard_getusername = json_encode([
 $inline_getusername = json_encode([
     'inline_keyboard' => [
         [['text' => '🎲 خودکار انتخاب کن', 'callback_data' => 'auto_username']],
-        [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت به منوی اصلی', 'callback_data' => 'backuser']],
+        // v2.6.201: بازگشت به صفحه انتخاب محصول (لیست پنلهای تست) به‌جای رفتن مستقیم به منوی اصلی
+        [['text' => '🔙 بازگشت به انتخاب محصول', 'callback_data' => 'back_to_testlist']],
     ],
 ]);
 $backadmin = json_encode([

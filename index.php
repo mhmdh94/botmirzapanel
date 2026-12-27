@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.200";
+$version = "2.6.201";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2864,6 +2864,13 @@ if ($text == $datatextbot['text_usertest']) {
     } else {
         sendmessage($from_id, $textbotlang['users']['Service']['Location'], $list_marzban_usertest, 'html');
     }
+}
+if ($datain === 'back_to_testlist') {
+    // v2.6.201: بازگشت از صفحه یوزرنیم به صفحه انتخاب محصول (لیست پنلهای تست)
+    update("user", "Processing_value_one", "0", "id", $from_id);
+    step('home', $from_id);
+    sendmessage($from_id, $textbotlang['users']['Service']['Location'], $list_marzban_usertest, 'html');
+    return;
 }
 if ($user['step'] == "createusertest" || preg_match('/locationtests_(.*)/', $datain, $dataget)) {
     if ($user['limit_usertest'] <= 0) {
