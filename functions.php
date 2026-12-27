@@ -7819,7 +7819,7 @@ function msgShortfallBelowMin($context = 'buy', $short = 0)
     $short = intval($short);
     $line = $short > 0 ? ("💳 کسری: <b>" . number_format($short) . "</b> تومان\n") : '';
     if ($context === 'pay') {
-        return "❌ مبلغ پرداختی کمتر از حداقل واریز ({$minf} تومان) است.\n\n{$tail}";
+        return "❌ مبلغ پرداختی کمتر از حداقل واریز به ربات ({$minf} تومان) است.\n\n{$tail}";
     }
     return "⚠️ <b>موجودی کافی نیست</b>\n\n"
         . $line
