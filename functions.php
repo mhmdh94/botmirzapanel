@@ -7834,10 +7834,15 @@ function botShortfallMinKeyboard()
 {
     global $textbotlang;
     $minf = formatToman(getDepositLimits()['min']);
-    return json_encode(['inline_keyboard' => [
+    $__rows = [
         [['text' => "💰 واریز {$minf} تومان", 'callback_data' => 'dep_min_go']],
-        [['text' => $textbotlang['users']['backhome'] ?? '🏠 منوی اصلی', 'callback_data' => 'backuser']],
-    ]], JSON_UNESCAPED_UNICODE);
+        [['text' => $textbotlang['users']['Balance']['custom_amount_btn'] ?? "\xE2\x9C\x8D\xEF\xB8\x8F\x20\xD9\x85\xD8\xA8\xD9\x84\xD8\xBA\x20\xD8\xAF\xD9\x84\xD8\xAE\xD9\x88\xD8\xA7\xD9\x87", 'callback_data' => 'balpkg_custom']],
+    ];
+    if (function_exists('getBalancePackages') && is_array(getBalancePackages()) && count(getBalancePackages()) > 0) {
+        $__rows[] = [['text' => $textbotlang['users']['Balance']['packages_btn'] ?? "\xF0\x9F\x8E\x81\x20\xD9\xBE\xDA\xA9\xDB\x8C\xD8\xAC\xD9\x87\xD8\xA7\xDB\x8C\x20\xD9\x88\xD8\xA7\xD8\xB1\xDB\x8C\xD8\xB2\xDB\x8C\x20\xD8\xAA\xD8\xAE\xD9\x81\xDB\x8C\xD9\x81\xD8\xAF\xD8\xA7\xD8\xB1", 'callback_data' => 'balpkg_list']];
+    }
+    $__rows[] = [['text' => $textbotlang['users']['backhome'] ?? "\xF0\x9F\x8F\xA0\x20\xD9\x85\xD9\x86\xD9\x88\xDB\x8C\x20\xD8\xA7\xD8\xB5\xD9\x84\xDB\x8C", 'callback_data' => 'backuser']];
+    return json_encode(['inline_keyboard' => $__rows], JSON_UNESCAPED_UNICODE);
 }
 
 function addFieldToTable($tableName, $fieldName, $defaultValue = null, $datatype = "VARCHAR(500)")
