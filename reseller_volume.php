@@ -583,6 +583,10 @@ function resellerPurchaseVolume($user_id, $plan_id, $admin_username = null)
             return ['ok' => false, 'message' => '⏳ درخواست قبلی در حال پردازش است؛ چند لحظه صبر کنید.'];
         }
         $lock_held = true;
+    } else {
+        // v2.6.207: اگر قفل ضد دابلکلیک ساخته نشود (خطای نادر فایلسیستم)، بدون محافظت race-condition ادامه ندهیم
+        error_log('resellerPurchaseVolume: lock file could not be opened at ' . $lock_path);
+        return ['ok' => false, 'message' => '⚠️ خطای موقت سیستم؛ لطفاً چند لحظه دیگر دوباره تلاش کنید.'];
     }
     try {
     if (!function_exists('isUserPanelAdmin') || !isUserPanelAdmin($user_id)) {

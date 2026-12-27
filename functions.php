@@ -5109,10 +5109,11 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
             ]];
             // نسخه 2.6.66: مدیریت ادمین‌های پنل فقط وقتی پنل‌دار فعال است
             if ($pa_en) {
+                // v2.6.207: نام واقعی ادمین در callback (نه اندیس ناپایدار) تا در صورت تغییر لیست بین نمایش و کلیک، ادمین اشتباه حذف نشود
                 foreach ($pa_list as $idx => $paname) {
                     $keyboardmanage['inline_keyboard'][] = [[
                         'text' => '👤 ' . $paname . '  — 🗑 حذف',
-                        'callback_data' => 'pa_rm_' . $uid . '_' . $idx
+                        'callback_data' => 'pa_rmv_' . $uid . '_' . rawurlencode($paname)
                     ]];
                 }
                 if (count($pa_list) < (defined('PANEL_ADMIN_MAX_PER_USER') ? PANEL_ADMIN_MAX_PER_USER : 5)) {

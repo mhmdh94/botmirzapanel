@@ -6348,6 +6348,12 @@ if ($__rv_is_admin && function_exists('isResellerFeatureEnabled') && isResellerF
         // refresh edit view
         $datain = 'rv_edit_' . $pid;
         $plan = resellerGetPlan($pid);
+        // v2.6.207: محافظت در برابر حذف همزمان پلن توسط ادمین دیگر بین دو خواندن
+        if (!$plan) {
+            $kb_gone = function_exists('resellerVolumePlansKeyboard') ? resellerVolumePlansKeyboard() : null;
+            Editmessagetext($from_id, $message_id, '⚠️ این پلن دیگر وجود ندارد (احتمالاً حذف شده).', $kb_gone);
+            return;
+        }
         $gb_raw = intval($plan['volume_gb'] ?? 0);
         $gb = number_format($gb_raw);
         $gb_label = function_exists('formatResellerVolumeLabel') ? formatResellerVolumeLabel($gb_raw) : ($gb . ' گیگ');
@@ -6649,6 +6655,18 @@ if ($__rv_is_admin && preg_match('/^rv_setvol_(\d+)$/', $__rv_step, $m_sv2) && !
     return;
 }
 
+// v2.6.207: نمایش اطلاعات یک کاربر پنلدار خاص از صفحه «کاربران پنلدار»
+if ($__rv_is_admin && preg_match('/^manageuser_(\d+)$/', strval($datain), $m_mu)) {
+    if (!function_exists('isResellerFeatureEnabled') || !isResellerFeatureEnabled()) {
+        return;
+    }
+    $uid_mu = intval($m_mu[1]);
+    if (function_exists('sendAdminUserInfo')) {
+        sendAdminUserInfo($from_id, $uid_mu);
+    }
+    return;
+}
+
 // toggle_panel_admin + set username (از اطلاعات کاربر)
 if ($__rv_is_admin && preg_match('/^toggle_panel_admin_(\d+)$/', strval($datain), $m_tpa)) {
     if (!function_exists('isResellerFeatureEnabled') || !isResellerFeatureEnabled()) {
@@ -6677,6 +6695,22 @@ if ($__rv_is_admin && preg_match('/^set_panel_admin_user_(\d+)$/', strval($datai
     return;
 }
 
+// v2.6.207: نسخه جدید و امن — نام ادمین مستقیماً در callback، بدون وابستگی به اندیس/ترتیب آرایه
+if ($__rv_is_admin && preg_match('/^pa_rmv_(\d+)_(.+)$/', strval($datain), $m_rmv)) {
+    if (!function_exists('isResellerFeatureEnabled') || !isResellerFeatureEnabled()) {
+        return;
+    }
+    $uid = intval($m_rmv[1]);
+    $pname = rawurldecode($m_rmv[2]);
+    if (function_exists('removeUserPanelAdminUsername')) {
+        removeUserPanelAdminUsername($uid, $pname);
+    }
+    if (function_exists('sendAdminUserInfo')) {
+        sendAdminUserInfo($from_id, $uid);
+    }
+    return;
+}
+// نسخه قدیمی (اندیس-محور) — فقط برای دکمههای قدیمی که هنوز در چتهای باز کاربران ممکن است وجود داشته باشند
 if ($__rv_is_admin && preg_match('/^pa_rm_(\d+)_(\d+)$/', strval($datain), $m_rm)) {
     if (!function_exists('isResellerFeatureEnabled') || !isResellerFeatureEnabled()) {
         return;
@@ -6747,12 +6781,10 @@ if ($__rv_is_admin && $datain === 'rv_list_users') {
         $txt .= "• <code>{$uid}</code> @{$un}\n  🛠 {$pa_s}\n";
         $ik[] = [['text' => "👤 {$un} ({$uid})", 'callback_data' => 'manageuser_' . $uid]];
     }
+    $ik[] = [['text' => '🔄 بروزرسانی', 'callback_data' => 'rv_list_users']];
     $ik[] = [['text' => '🔙 بازگشت', 'callback_data' => 'rv_hub_back']];
-    # اگر manageuser callback وجود ندارد از info ساده استفاده کن
-    Editmessagetext($from_id, $message_id, $txt, json_encode(['inline_keyboard' => array_merge(
-        [[['text' => '🔄 بروزرسانی', 'callback_data' => 'rv_list_users']]],
-        [[['text' => '🔙 بازگشت', 'callback_data' => 'rv_hub_back']]]
-    )], JSON_UNESCAPED_UNICODE));
+    // v2.6.207: رفع باگ — دکمههای manageuser_{uid} ساخته میشدند ولی در کیبورد نهایی نادیده گرفته میشدند
+    Editmessagetext($from_id, $message_id, $txt, json_encode(['inline_keyboard' => $ik], JSON_UNESCAPED_UNICODE));
     return;
 }
 
