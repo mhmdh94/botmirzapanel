@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.201";
+$version = "2.6.202";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -872,6 +872,8 @@ if ($text == "/new") {
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
+            // v2.6.202: ذخیره دستهبندی (اینجا خالی) برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
+            update("user", "Processing_value_two", "", "id", $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -3498,6 +3500,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
+            // v2.6.202: ذخیره دستهبندی (اینجا خالی) برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
+            update("user", "Processing_value_two", "", "id", $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -3537,6 +3541,8 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
     update("user", "Processing_value", $location['name_panel'], "id", $from_id);
+    // v2.6.202: ذخیره دستهبندی برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
+    update("user", "Processing_value_two", strval($categoryid), "id", $from_id);
 } elseif (preg_match('/^location_(.*)/', $datain, $dataget)) {
     $locationid = $dataget[1];
     $panellist = select("marzban_panel", "*", "id", $locationid, "select");
@@ -3558,14 +3564,28 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         Editmessagetext($from_id, $message_id, $textbotlang['users']['category']['selectCategory'], KeyboardCategorybuy("buy", $panellist['name_panel']));
     }
 
+} elseif ($datain === 'back_to_product') {
+    // v2.6.202: بازگشت از صفحه یوزرنیم به صفحه انتخاب محصول (مسیر خرید واقعی)
+    $panellist = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
+    if ($panellist == false) {
+        sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'html');
+        step("home", $from_id);
+        return;
+    }
+    $__back_catid = (!empty($user['Processing_value_two'])) ? $user['Processing_value_two'] : null;
+    update("user", "Processing_value_one", "0", "id", $from_id);
+    $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
+    Editmessagetext($from_id, $message_id, $textproduct, KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], $__back_catid, $from_id));
+    step('home', $from_id);
 } elseif (preg_match('/^prodcutservices_(.*)/', $datain, $dataget)) {
     $prodcut = $dataget[1];
     update("user", "Processing_value_one", $prodcut, "id", $from_id);
     // همان پیام محصول → درخواست یوزرنیم + دکمه اینلاین خودکار
-    $kb_un = isset($inline_getusername) ? $inline_getusername : json_encode([
+    // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت باید به صفحه محصول برگردد، نه لیست تست)
+    $kb_un = json_encode([
         'inline_keyboard' => [
             [['text' => '🎲 خودکار انتخاب کن', 'callback_data' => 'auto_username']],
-            [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت', 'callback_data' => 'backuser']],
+            [['text' => '🔙 بازگشت به انتخاب محصول', 'callback_data' => 'back_to_product']],
         ],
     ]);
     Editmessagetext($from_id, $message_id, $textbotlang['users']['selectusername'], $kb_un);
@@ -3601,7 +3621,13 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             $text = generateAvailableUsername($panellist['name_panel']);
         }
         if (!preg_match('~(?!_)^[a-z][a-z\d_]{2,32}(?<!_)$~i', strval($text))) {
-            $kb_un = isset($inline_getusername) ? $inline_getusername : $keyboard_getusername;
+            // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت باید به صفحه محصول برگردد)
+            $kb_un = json_encode([
+                'inline_keyboard' => [
+                    [['text' => '🎲 خودکار انتخاب کن', 'callback_data' => 'auto_username']],
+                    [['text' => '🔙 بازگشت به انتخاب محصول', 'callback_data' => 'back_to_product']],
+                ],
+            ]);
             if ($edit_mid > 0) {
                 Editmessagetext($from_id, $edit_mid, $textbotlang['users']['invalidusername'] . "\n\n" . $textbotlang['users']['selectusername'], $kb_un);
             } else {
