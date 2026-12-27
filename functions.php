@@ -10027,6 +10027,41 @@ function botPanelHealthMark($name, $ok, $err = '')
 }
 
 /** نسخه 2.4.6: آمار لاگ ۲۴ ساعت اخیر */
+function pruneLogOlderThanDays($path, $days = 3)
+{
+    if (!is_file($path)) {
+        return false;
+    }
+    $size = @filesize($path);
+    if ($size === false || $size <= 0) {
+        return false;
+    }
+    $h = @fopen($path, 'rb');
+    if (!$h) {
+        return false;
+    }
+    $cutoff = time() - (max(1, intval($days)) * 86400);
+    $keep_lines = [];
+    $keep_current = true;
+    while (($ln = fgets($h)) !== false) {
+        if (preg_match('/^\[([^\]]+)\]/', $ln, $m)) {
+            $ts = @strtotime($m[1]);
+            $keep_current = (!$ts || $ts >= $cutoff);
+        }
+        if ($keep_current) {
+            $keep_lines[] = $ln;
+        }
+    }
+    fclose($h);
+    $tmp = $path . '.tmp_prune';
+    $written = @file_put_contents($tmp, implode('', $keep_lines));
+    if ($written === false) {
+        @unlink($tmp);
+        return false;
+    }
+    return @rename($tmp, $path);
+}
+
 function botLogStats($path)
 {
     $out = ['size' => 0, 'err' => 0, 'warn' => 0];

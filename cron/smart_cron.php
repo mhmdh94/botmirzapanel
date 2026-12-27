@@ -28,9 +28,22 @@ ensureSmartCronSettings();
 ensureSmartCronStateTable();
 // نسخه 2.4.3: زمان آخرین اجرا (برای نمایش در پنل)
 @file_put_contents(__DIR__ . '/smart_cron.last', strval(time()));
-// نسخه 2.4.6: چرخش لاگ کرون بالای ۵ مگابایت
+// نسخه 2.4.6: چرخش لاگ کرون بالای 5 مگابایت
 if (is_file(__DIR__ . '/error_log') && @filesize(__DIR__ . '/error_log') > 5242880) {
     @rename(__DIR__ . '/error_log', __DIR__ . '/error_log.1');
+}
+// v2.6.210: حذف خطوط لاگ قدیمیتر از 3 روز — فقط یکبار در روز اجرا میشود (نه هر بار که این کرون اجرا میشود)
+if (function_exists('pruneLogOlderThanDays')) {
+    $__prune_marker = __DIR__ . '/.log_prune_last';
+    $__prune_last = @is_file($__prune_marker) ? intval(@file_get_contents($__prune_marker)) : 0;
+    if ((time() - $__prune_last) > 86400) {
+        try {
+            pruneLogOlderThanDays(__DIR__ . '/../error_log', 3);
+            pruneLogOlderThanDays(__DIR__ . '/error_log', 3);
+        } catch (Throwable $e) {
+        }
+        @file_put_contents($__prune_marker, strval(time()));
+    }
 }
 // نسخه 2.4.4: خلاصه روزانه کانال گزارش
 if (function_exists('botDailySummaryTick')) {
