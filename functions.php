@@ -11226,13 +11226,20 @@ function ensureResellerPlanTables()
     }
 
     // اگر جدول قدیمی is_active داشت و status تازه اضافه شده، مقدار را کپی کن
+    // UNIQUE_MARKER_RV_MIGRATE_209
     try {
+        $__rv_migrated_209 = function_exists('getPaySettingValue') ? getPaySettingValue('rv_status_migrated_from_is_active', '0') : '1';
+        if ($__rv_migrated_209 !== '1') {
         $chk = $pdo->query("SHOW COLUMNS FROM reseller_volume_plan LIKE 'is_active'");
         if ($chk && $chk->rowCount() > 0) {
-            $pdo->exec("UPDATE reseller_volume_plan SET status = IF(is_active IN (1,'1','on'), 1, 0) WHERE status IS NULL OR status = 0 OR status = 1");
+            $pdo->exec("UPDATE reseller_volume_plan SET status = IF(is_active IN (1,'1','on'), 1, 0) WHERE status IS NULL");
             // فقط یک‌بار همگام‌سازی ملایم: ردیف‌هایی که is_active=1
             $pdo->exec("UPDATE reseller_volume_plan SET status = 1 WHERE is_active IN (1,'1')");
             $pdo->exec("UPDATE reseller_volume_plan SET status = 0 WHERE is_active IN (0,'0')");
+        }
+        if (function_exists('setPaySettingValue')) {
+            setPaySettingValue('rv_status_migrated_from_is_active', '1');
+        }
         }
     } catch (Throwable $e) {}
 
