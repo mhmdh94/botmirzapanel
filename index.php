@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.197";
+$version = "2.6.198";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4261,7 +4261,9 @@ if ($text == $datatextbot['text_Add_Balance'] || $text == "/wallet" || $datain =
     update("user", "Processing_value_tow", "0", "id", $from_id);
     update("user", "Processing_value_one", "0", "id", $from_id);
     // v2.6.195: این مسیر از صفحه "موجودی کافی نیست" می‌آید که خودش قبلاً دکمه پرداخت حداقل مبلغ را دارد؛ اینجا تکرار نشود
-    sendmessage($from_id, sprintf($textbotlang['users']['Balance']['priceinput'], formatToman($depLim['min']), formatToman($depLim['max'])), (function_exists('botMinDepositKeyboard') ? botMinDepositKeyboard($depLim['min'], false) : $backuser), 'HTML');
+    // v2.6.198: اگر پکیج واریزی تخفیفدار تعریف شده (یعنی از منوی پکیجها آمده)، دکمه بازگشت باید به همان منو برگردد
+    $__back_cb = (function_exists('getBalancePackages') && is_array(getBalancePackages()) && count(getBalancePackages()) > 0) ? 'balpkg_menu' : 'backuser';
+    sendmessage($from_id, sprintf($textbotlang['users']['Balance']['priceinput'], formatToman($depLim['min']), formatToman($depLim['max'])), (function_exists('botMinDepositKeyboard') ? botMinDepositKeyboard($depLim['min'], false, $__back_cb) : $backuser), 'HTML');
     step('getprice', $from_id);
 } elseif (preg_match('/^balpkg_(.+)$/', strval($datain), $m_bp) && $datain != "balpkg_custom" && $datain != "balpkg_header" && $datain != "balpkg_list" && $datain != "balpkg_menu") {
     if (function_exists('isDepositEnabled') && !isDepositEnabled()) {
