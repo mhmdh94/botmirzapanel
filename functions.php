@@ -4058,7 +4058,7 @@ function buildBalancePackageUserKeyboard()
     if (count($packages) > 0) {
         $rows[] = [['text' => $textbotlang['users']['Balance']['packages_btn'] ?? '🎁 پکیج‌های واریزی تخفیف‌دار', 'callback_data' => 'balpkg_list']];
     }
-    $rows[] = [['text' => $textbotlang['users']['backhome'] ?? '🏠 منوی اصلی', 'callback_data' => 'backuser']];
+    // v2.6.206: دکمه منوی اصلی حذف شد
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
 }
 
@@ -7846,7 +7846,7 @@ function botShortfallMinKeyboard()
     if (function_exists('getBalancePackages') && is_array(getBalancePackages()) && count(getBalancePackages()) > 0) {
         $__rows[] = [['text' => $textbotlang['users']['Balance']['packages_btn'] ?? "\xF0\x9F\x8E\x81\x20\xD9\xBE\xDA\xA9\xDB\x8C\xD8\xAC\xD9\x87\xD8\xA7\xDB\x8C\x20\xD9\x88\xD8\xA7\xD8\xB1\xDB\x8C\xD8\xB2\xDB\x8C\x20\xD8\xAA\xD8\xAE\xD9\x81\xDB\x8C\xD9\x81\xD8\xAF\xD8\xA7\xD8\xB1", 'callback_data' => 'balpkg_list']];
     }
-    $__rows[] = [['text' => $textbotlang['users']['backhome'] ?? "\xF0\x9F\x8F\xA0\x20\xD9\x85\xD9\x86\xD9\x88\xDB\x8C\x20\xD8\xA7\xD8\xB5\xD9\x84\xDB\x8C", 'callback_data' => 'backuser']];
+    // v2.6.206: دکمه منوی اصلی حذف شد (این صفحه خودش گزینههای کافی برای شارژ دارد)
     return json_encode(['inline_keyboard' => $__rows], JSON_UNESCAPED_UNICODE);
 }
 

@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.205";
+$version = "2.6.206";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3048,15 +3048,12 @@ if (
     $info = function_exists('getEditableBotText')
         ? getEditableBotText('msg_reseller_request_info', $textbotlang['users']['reseller_request']['info'] ?? "📋 <b>درخواست پنل نمایندگی</b>")
         : ($textbotlang['users']['reseller_request']['info'] ?? "📋 <b>درخواست پنل نمایندگی</b>");
+    // v2.6.206: دکمه منوی اصلی حذف شد
     $kb_req = json_encode([
         'inline_keyboard' => [
             [[
                 'text' => $textbotlang['users']['reseller_request']['btn_support'] ?? '📨 ارسال پیام به پشتیبانی',
                 'callback_data' => 'support',
-            ]],
-            [[
-                'text' => $textbotlang['users']['backhome'] ?? '🏠 منوی اصلی',
-                'callback_data' => 'backuser',
             ]],
         ],
     ]);
