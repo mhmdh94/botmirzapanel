@@ -10026,7 +10026,7 @@ function botPanelHealthMark($name, $ok, $err = '')
     @file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE), LOCK_EX);
 }
 
-/** نسخه 2.4.6: آمار لاگ ۲۴ ساعت اخیر */
+/** v2.6.210: prune lines older than N days from an error_log file (date-based, run once/day by smart cron) */
 function pruneLogOlderThanDays($path, $days = 3)
 {
     if (!is_file($path)) {
@@ -10062,6 +10062,7 @@ function pruneLogOlderThanDays($path, $days = 3)
     return @rename($tmp, $path);
 }
 
+/** v2.4.6: 24h log stats (error/warn counts) */
 function botLogStats($path)
 {
     $out = ['size' => 0, 'err' => 0, 'warn' => 0];
