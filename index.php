@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.202";
+$version = "2.6.203";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -872,8 +872,6 @@ if ($text == "/new") {
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
-            // v2.6.202: ذخیره دستهبندی (اینجا خالی) برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
-            update("user", "Processing_value_two", "", "id", $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -3500,8 +3498,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
             $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
-            // v2.6.202: ذخیره دستهبندی (اینجا خالی) برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
-            update("user", "Processing_value_two", "", "id", $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
@@ -3541,8 +3537,6 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
     update("user", "Processing_value", $location['name_panel'], "id", $from_id);
-    // v2.6.202: ذخیره دستهبندی برای بازسازی صحیح صفحه محصول هنگام بازگشت از مرحله یوزرنیم
-    update("user", "Processing_value_two", strval($categoryid), "id", $from_id);
 } elseif (preg_match('/^location_(.*)/', $datain, $dataget)) {
     $locationid = $dataget[1];
     $panellist = select("marzban_panel", "*", "id", $locationid, "select");
@@ -3572,7 +3566,15 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         step("home", $from_id);
         return;
     }
-    $__back_catid = (!empty($user['Processing_value_two'])) ? $user['Processing_value_two'] : null;
+    // v2.6.203: دستهبندی را مستقیم از محصول قبلاً انتخابشده (Processing_value_one) میخوانیم؛ ستون جداگانهای در دیتابیس لازم نیست
+    $__back_catid = null;
+    $__prev_code = strval($user['Processing_value_one'] ?? '');
+    if ($__prev_code !== '' && $__prev_code !== '0') {
+        $__prev_product = select("product", "*", "code_product", $__prev_code, "select");
+        if (is_array($__prev_product) && !empty($__prev_product['category'])) {
+            $__back_catid = $__prev_product['category'];
+        }
+    }
     update("user", "Processing_value_one", "0", "id", $from_id);
     $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
     Editmessagetext($from_id, $message_id, $textproduct, KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], $__back_catid, $from_id));
