@@ -12497,7 +12497,7 @@ function botCodeExists($input, $list)
 }
 
 /** نسخه 2.6.20: دکمه پرداخت حداقل مبلغ زیر پیام مبلغ دلخواه */
-function botMinDepositKeyboard($min, $show_min_btn = true, $back_callback = 'backuser')
+function botMinDepositKeyboard($min, $show_min_btn = true, $back_callback = 'backuser', $back_label = null)
 {
     global $textbotlang;
     $min = intval($min);
@@ -12507,7 +12507,7 @@ function botMinDepositKeyboard($min, $show_min_btn = true, $back_callback = 'bac
         $minLabel = number_format($min);
         $rows[] = [['text' => '💰 پرداخت حداقل مبلغ · ' . $minLabel . ' تومان', 'callback_data' => 'dep_min_go']];
     }
-    $rows[] = [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت', 'callback_data' => $back_callback]];
+    $rows[] = [['text' => $back_label ?? ($textbotlang['users']['backhome'] ?? '🏠 بازگشت'), 'callback_data' => $back_callback]];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
 }
 
