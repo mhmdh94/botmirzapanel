@@ -4048,6 +4048,11 @@ function buildBalancePackageUserKeyboard()
     global $textbotlang;
     $rows = [];
     $packages = getBalancePackages();
+    // v2.6.196: دکمه واریز حداقل مبلغ در بالای این منو هم اضافه شود
+    $__min_dep = intval(getDepositLimits()['min']);
+    if ($__min_dep > 0) {
+        $rows[] = [['text' => "\xF0\x9F\x92\xB0\x20\xD9\xBE\xD8\xB1\xD8\xAF\xD8\xA7\xD8\xAE\xD8\xAA\x20\xD8\xAD\xD8\xAF\xD8\xA7\xD9\x82\xD9\x84\x20\xD9\x85\xD8\xA8\xD9\x84\xD8\xBA\x20\xC2\xB7\x20" . number_format($__min_dep) . ' تومان', 'callback_data' => 'dep_min_go']];
+    }
     // صفحه اول: فقط مبلغ دلخواه + ورود به لیست پکیج‌ها
     $rows[] = [['text' => $textbotlang['users']['Balance']['custom_amount_btn'] ?? '✍️ مبلغ دلخواه', 'callback_data' => 'balpkg_custom']];
     if (count($packages) > 0) {
