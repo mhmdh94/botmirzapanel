@@ -5128,10 +5128,7 @@ function sendAdminUserInfo($admin_id, $target_user_id, $edit_mid = 0)
             }
         }
     } catch (Throwable $e) {}
-    $keyboardmanage['inline_keyboard'][] = [
-        ['text' => '🔄 بروزرسانی', 'callback_data' => 'uinfo_refresh_' . $uid],
-        ['text' => '🔙 مدیریت کاربران', 'callback_data' => 'nav_user'],
-    ];
+    // v2.6.208: دکمههای «بروزرسانی» و «مدیریت کاربران» از پایین صفحه اطلاعات کاربر حذف شد
 
     $lmt = intval($u['last_message_time'] ?? 0);
     $lastmessage = $lmt > 0
