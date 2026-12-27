@@ -7829,7 +7829,7 @@ function msgShortfallBelowMin($context = 'buy', $short = 0)
     return "⚠️ <b>موجودی کافی نیست</b>\n\n"
         . $line
         . "🔻 حداقل واریز به ربات: <b>{$minf}</b> تومان\n\n"
-        . "با دکمه زیر <b>{$minf}</b> تومان به کیف پول واریز کنید.\n"
+        . "برای شارژ کیف پول، یکی از گزینه های زیر را انتخاب کنید:\n"
         . $tail . "\n"
         . "💰 مابقی مبلغ در کیف پول شما می‌ماند.";
 }
@@ -7840,7 +7840,7 @@ function botShortfallMinKeyboard()
     global $textbotlang;
     $minf = formatToman(getDepositLimits()['min']);
     $__rows = [
-        [['text' => "💰 واریز {$minf} تومان", 'callback_data' => 'dep_min_go']],
+        [['text' => "\xF0\x9F\x92\xB0\x20\xD9\x88\xD8\xA7\xD8\xB1\xDB\x8C\xD8\xB2\x20\xD8\xAD\xD8\xAF\xD8\xA7\xD9\x82\xD9\x84\x20" . $minf . ' تومان', 'callback_data' => 'dep_min_go']],
         [['text' => $textbotlang['users']['Balance']['custom_amount_btn'] ?? "\xE2\x9C\x8D\xEF\xB8\x8F\x20\xD9\x85\xD8\xA8\xD9\x84\xD8\xBA\x20\xD8\xAF\xD9\x84\xD8\xAE\xD9\x88\xD8\xA7\xD9\x87", 'callback_data' => 'balpkg_custom']],
     ];
     if (function_exists('getBalancePackages') && is_array(getBalancePackages()) && count(getBalancePackages()) > 0) {
