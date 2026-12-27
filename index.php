@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.199";
+$version = "2.6.200";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -4246,9 +4246,12 @@ if ($text == $datatextbot['text_Add_Balance'] || $text == "/wallet" || $datain =
 } elseif ($datain == "balpkg_menu") {
     $menu_text = function_exists('botBalanceMenuText') ? botBalanceMenuText($user) : ($textbotlang['users']['Balance']['choose_package'] ?? "💰 افزایش موجودی");
     $menu_kb = function_exists('buildBalancePackageUserKeyboard') ? buildBalancePackageUserKeyboard() : null;
+    // v2.6.200: اگر پیام قبلی از قبل حذف شده باشد (مثلاً از صفحه مبلغ دلخواه که deletemessage شده)، ادیت شکست میخورد؛ در این حالت پیام جدید بفرست
+    $__edit_res = false;
     if (!empty($message_id)) {
-        Editmessagetext($from_id, $message_id, $menu_text, $menu_kb);
-    } else {
+        $__edit_res = Editmessagetext($from_id, $message_id, $menu_text, $menu_kb);
+    }
+    if (!(is_array($__edit_res) && !empty($__edit_res['ok']))) {
         sendmessage($from_id, $menu_text, $menu_kb, 'HTML');
     }
 } elseif ($datain == "balpkg_custom") {
