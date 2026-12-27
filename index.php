@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.204";
+$version = "2.6.205";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -3583,13 +3583,11 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     $prodcut = $dataget[1];
     update("user", "Processing_value_one", $prodcut, "id", $from_id);
     // همان پیام محصول → درخواست یوزرنیم + دکمه اینلاین خودکار
-    // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت به محصول)
-    // v2.6.204: دکمه بازگشت به منوی اصلی هم اضافه شد
+    // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت باید به صفحه محصول برگردد، نه لیست تست)
     $kb_un = json_encode([
         'inline_keyboard' => [
             [['text' => '🎲 خودکار انتخاب کن', 'callback_data' => 'auto_username']],
             [['text' => '🔙 بازگشت به انتخاب محصول', 'callback_data' => 'back_to_product']],
-            [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت به منوی اصلی', 'callback_data' => 'backuser']],
         ],
     ]);
     Editmessagetext($from_id, $message_id, $textbotlang['users']['selectusername'], $kb_un);
@@ -3625,13 +3623,11 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             $text = generateAvailableUsername($panellist['name_panel']);
         }
         if (!preg_match('~(?!_)^[a-z][a-z\d_]{2,32}(?<!_)$~i', strval($text))) {
-            // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت به محصول)
-            // v2.6.204: دکمه بازگشت به منوی اصلی هم اضافه شد
+            // v2.6.202: کیبورد اختصاصی مسیر خرید (بازگشت باید به صفحه محصول برگردد)
             $kb_un = json_encode([
                 'inline_keyboard' => [
                     [['text' => '🎲 خودکار انتخاب کن', 'callback_data' => 'auto_username']],
                     [['text' => '🔙 بازگشت به انتخاب محصول', 'callback_data' => 'back_to_product']],
-                    [['text' => $textbotlang['users']['backhome'] ?? '🏠 بازگشت به منوی اصلی', 'callback_data' => 'backuser']],
                 ],
             ]);
             if ($edit_mid > 0) {
