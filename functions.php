@@ -10026,6 +10026,23 @@ function botPanelHealthMark($name, $ok, $err = '')
     @file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE), LOCK_EX);
 }
 
+/** v2.6.211: safely coerce any API field (string/int/array/null) to a display-safe string, to avoid "Array to string conversion" warnings when panel APIs change response shape */
+function botSafeStr($v, $fallback = '')
+{
+    if (is_string($v) || is_numeric($v)) {
+        return strval($v);
+    }
+    if (is_array($v)) {
+        foreach ($v as $item) {
+            if (is_string($item) && $item !== '') {
+                return $item;
+            }
+        }
+        return $fallback;
+    }
+    return $fallback;
+}
+
 /** v2.6.210: prune lines older than N days from an error_log file (date-based, run once/day by smart cron) */
 function pruneLogOlderThanDays($path, $days = 3)
 {

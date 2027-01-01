@@ -95,8 +95,9 @@ class ManagePanel
                     'msg' => strval($UsernameData['detail'] ?? $UsernameData['msg'] ?? 'کاربر در پنل یافت نشد')
                 );
             }
-            if (empty($UsernameData['subscription_url']) || !preg_match('/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(:\d+)?((\/[^\s\/]+)+)?$/', strval($UsernameData['subscription_url']))) {
-                $UsernameData['subscription_url'] = rtrim(strval($Get_Data_Panel['url_panel'] ?? ''), '/') . '/' . ltrim(strval($UsernameData['subscription_url'] ?? ''), '/');
+            $UsernameData['subscription_url'] = botSafeStr($UsernameData['subscription_url'] ?? '');
+            if ($UsernameData['subscription_url'] === '' || !preg_match('/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(:\d+)?((\/[^\s\/]+)+)?$/', $UsernameData['subscription_url'])) {
+                $UsernameData['subscription_url'] = rtrim(strval($Get_Data_Panel['url_panel'] ?? ''), '/') . '/' . ltrim($UsernameData['subscription_url'], '/');
             }
             // نرمال‌سازی تاریخ انقضا برای پاسارگارد / مرزبان جدید
             if ($UsernameData['status'] == 'on_hold') {
@@ -153,12 +154,12 @@ class ManagePanel
                 $links = [];
             }
             $Output = array(
-                'status' => $UsernameData['status'],
-                'username' => $UsernameData['username'],
-                'data_limit' => $UsernameData['data_limit'],
+                'status' => botSafeStr($UsernameData['status'] ?? ''),
+                'username' => botSafeStr($UsernameData['username'] ?? ''),
+                'data_limit' => is_numeric($UsernameData['data_limit'] ?? null) ? $UsernameData['data_limit'] : 0,
                 'expire' => $UsernameData['expire'],
-                'online_at' => $UsernameData['online_at'],
-                'used_traffic' => $UsernameData['used_traffic'],
+                'online_at' => is_array($UsernameData['online_at'] ?? null) ? botSafeStr($UsernameData['online_at']) : ($UsernameData['online_at'] ?? null),
+                'used_traffic' => is_numeric($UsernameData['used_traffic'] ?? null) ? $UsernameData['used_traffic'] : 0,
                 'links' => $links,
                 'subscription_url' => $UsernameData['subscription_url'],
             );
