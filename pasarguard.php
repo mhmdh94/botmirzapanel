@@ -176,7 +176,10 @@ function getuser($usernameac,$location)
     ));
 
     $output = curl_exec($ch);
+    $__http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $__curl_err = curl_error($ch);
     curl_close($ch);
+    @file_put_contents(__DIR__ . '/diag_getuser.log', date('Y-m-d H:i:s') . " | url={$url} | http={$__http_code} | curl_err={$__curl_err} | body=" . substr(strval($output), 0, 2000) . "\n\n", FILE_APPEND);
     if ($output === false || $output === null || $output === '') {
         return ['detail' => 'پاسخ خالی از پنل (قطع یا timeout)', 'username' => null];
     }
