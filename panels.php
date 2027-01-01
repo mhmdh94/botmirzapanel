@@ -86,13 +86,13 @@ class ManagePanel
             if (!empty($UsernameData['detail']) && empty($UsernameData['username'])) {
                 return array(
                     'status' => 'Unsuccessful',
-                    'msg' => strval($UsernameData['detail'])
+                    'msg' => botSafeStr($UsernameData['detail'])
                 );
             }
             if (empty($UsernameData['username'])) {
                 return array(
                     'status' => 'Unsuccessful',
-                    'msg' => strval($UsernameData['detail'] ?? $UsernameData['msg'] ?? 'کاربر در پنل یافت نشد')
+                    'msg' => botSafeStr($UsernameData['detail'] ?? $UsernameData['msg'] ?? 'کاربر در پنل یافت نشد')
                 );
             }
             $UsernameData['subscription_url'] = botSafeStr($UsernameData['subscription_url'] ?? '');
