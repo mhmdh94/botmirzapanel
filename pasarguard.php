@@ -163,7 +163,7 @@ function getuser($usernameac,$location)
         $te = is_array($Check_token) ? strval($Check_token['errror'] ?? $Check_token['error'] ?? $Check_token['detail'] ?? '') : '';
         return ['detail' => ($te !== '' ? $te : 'ارتباط با پنل برقرار نشد'), 'username' => null];
     }
-    $url =  $marzban_list_get['url_panel'].'/api/user/' . $usernameac;
+    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac;
     $header_value = 'Bearer ';
 
     $ch = marzban_curl_init();
@@ -176,10 +176,7 @@ function getuser($usernameac,$location)
     ));
 
     $output = curl_exec($ch);
-    $__http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $__curl_err = curl_error($ch);
     curl_close($ch);
-    @file_put_contents(__DIR__ . '/diag_getuser.log', date('Y-m-d H:i:s') . " | url={$url} | http={$__http_code} | curl_err={$__curl_err} | body=" . substr(strval($output), 0, 2000) . "\n\n", FILE_APPEND);
     if ($output === false || $output === null || $output === '') {
         return ['detail' => 'پاسخ خالی از پنل (قطع یا timeout)', 'username' => null];
     }
@@ -194,7 +191,7 @@ function ResetUserDataUsage($usernameac,$location)
 {
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/' . $usernameac.'/reset';
+    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac.'/reset';
     $header_value = 'Bearer ';
 
     $ch = marzban_curl_init();
@@ -323,7 +320,7 @@ function removeuser($location,$username)
 {
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/'.$username;
+    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/'.$username;
     $header_value = 'Bearer ';
 
     $ch = marzban_curl_init();
@@ -346,7 +343,7 @@ function Modifyuser($location,$username,array $data)
 {
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/'.$username;
+    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/'.$username;
     $payload = json_encode($data);
 $ch = marzban_curl_init();
 curl_setopt($ch, CURLOPT_URL, $url);
@@ -372,7 +369,7 @@ function revoke_sub($username,$location)
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     $Check_token = token_panel($marzban_list_get['id']);
     $usernameac = $username;
-    $url =  $marzban_list_get['url_panel'].'/api/user/' . $usernameac.'/revoke_sub';
+    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac.'/revoke_sub';
     $header_value = 'Bearer ';
 
     $ch = marzban_curl_init();
