@@ -1,5 +1,6 @@
 <?php
 require_once 'vendor/autoload.php';
+require_once __DIR__ . '/panel_api.php';
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
@@ -2117,18 +2118,13 @@ function DirectPayment($order_id)
         }
         $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
         try {
-            if ($ManagePanel && $marzban_list_get) {
-                $ManagePanel->ResetUserDataUsage($nameloc['Service_location'], $ext_username);
-                $ptype = $marzban_list_get['type'] ?? '';
-                if (intval($product['Service_time']) == 0) {
-                    $newDate = 0;
-                } else {
-                    $newDate = strtotime(date("Y-m-d H:i:s", strtotime("+" . $product['Service_time'] . "day")));
-                }
-                $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-                $datam = ["expire" => $newDate, "data_limit" => $data_limit];
-                $ManagePanel->Modifyuser($ext_username, $nameloc['Service_location'], $datam);
-            }
+            if (!$ManagePanel || !$marzban_list_get) throw new RuntimeException('Panel unavailable');
+            $ManagePanel->ResetUserDataUsage($nameloc['Service_location'], $ext_username);
+            $days = intval($product['Service_time']);
+            $newDate = $days === 0 ? 0 : strtotime("+{$days} day");
+            $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
+            $datam = ["expire" => $newDate, "data_limit" => $data_limit];
+            $ManagePanel->Modifyuser($ext_username, $nameloc['Service_location'], $datam);
             update("invoice", "Status", "active", "id_invoice", $nameloc['id_invoice']);
             update("invoice", "time_sell", date('Y-m-d H:i:s'), "id_invoice", $nameloc['id_invoice']);
             update("invoice", "Service_time", $product['Service_time'], "username", $ext_username);
@@ -7579,41 +7575,6 @@ function logChannelReport($message)
     sendChannelReport('rpt_smart_debug', $message);
 }
 
-function isPanelUserMissing($dataUser)
-{
-    // فقط وقتی پنل صریحاً «یوزر نیست» بگوید — خطای شبکه/توکن/timeout هرگز حذف نمی‌کند
-    if (!is_array($dataUser) || $dataUser === []) {
-        return false;
-    }
-    $status = strval($dataUser['status'] ?? '');
-    if ($status !== 'Unsuccessful') {
-        return false;
-    }
-    $msg = $dataUser['msg'] ?? ($dataUser['detail'] ?? ($dataUser['message'] ?? ''));
-    if (is_array($msg) || is_object($msg)) {
-        $msg = json_encode($msg, JSON_UNESCAPED_UNICODE);
-    }
-    $msg = mb_strtolower(trim((string) $msg), 'UTF-8');
-    if ($msg === '') {
-        return false; // بدون متن مشخص حذف نکن
-    }
-    // خطاهای دسترسی/شبکه را با «not found» اشتباه نگیر
-    foreach (['permission', 'denied', 'timeout', 'timed out', 'connection', 'curl', 'ssl', 'unauthorized', '401', '403', '500', '502', '503'] as $bad) {
-        if (strpos($msg, $bad) !== false) {
-            return false;
-        }
-    }
-    if (
-        strpos($msg, 'not found') !== false
-        || strpos($msg, 'does not exist') !== false
-        || strpos($msg, 'user not found') !== false
-        || strpos($msg, 'یافت نشد') !== false
-        || strpos($msg, 'وجود ندارد') !== false
-    ) {
-        return true;
-    }
-    return false;
-}
 
 /** نسخه 2.6.45: دکمه‌های زیر پیام خطا (پشتیبانی + منوی اصلی) */
 function botErrorKeyboard()
@@ -8404,7 +8365,7 @@ function runBotSelfUpdate($repoZipUrl = null)
 
         $cleanup();
 
-        $critical = ['index.php', 'admin.php', 'functions.php', 'keyboard.php', 'text.php', 'marzban.php', 'panels.php', 'botapi.php'];
+        $critical = ['index.php', 'admin.php', 'functions.php', 'keyboard.php', 'text.php', 'marzban.php', 'panels.php', 'pasarguard.php', 'panel_api.php', 'botapi.php'];
         $criticalFailed = [];
         foreach ($copyErrors as $ce) {
             $bn = explode(' ', $ce)[0];
@@ -10024,23 +9985,6 @@ function botPanelHealthMark($name, $ok, $err = '')
     }
     $d[$name] = $s;
     @file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE), LOCK_EX);
-}
-
-/** v2.6.211: safely coerce any API field (string/int/array/null) to a display-safe string, to avoid "Array to string conversion" warnings when panel APIs change response shape */
-function botSafeStr($v, $fallback = '')
-{
-    if (is_string($v) || is_numeric($v)) {
-        return strval($v);
-    }
-    if (is_array($v)) {
-        foreach ($v as $item) {
-            if (is_string($item) && $item !== '') {
-                return $item;
-            }
-        }
-        return $fallback;
-    }
-    return $fallback;
 }
 
 /** v2.6.210: prune lines older than N days from an error_log file (date-based, run once/day by smart cron) */

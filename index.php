@@ -10,7 +10,7 @@ if (function_exists('fastcgi_finish_request')) {
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.211";
+$version = "2.6.215";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1360,11 +1360,13 @@ if ($user['step'] == "getusernameinfo") {
     $location = $marzban_list_get['name_panel'];
     $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $user['Processing_value']);
     if ($DataUserOut['status'] == "Unsuccessful") {
-        if ($DataUserOut['msg'] == "User not found") {
+        if (isPanelUserMissing($DataUserOut)) {
             sendmessage($from_id, $textbotlang['users']['status']['notUsernameget'], $keyboard, 'html');
             step('home', $from_id);
             return;
         }
+        sendmessage($from_id, $textbotlang['users']['status']['error'], $keyboard, 'HTML');
+        return;
     }
     #-------------[ status ]----------------#
     $status = $DataUserOut['status'];
@@ -1523,7 +1525,7 @@ if (preg_match('/product_(\w+)/', $datain, $dataget)) {
         sendmessage($from_id, $textbotlang['users']['status']['error'] ?? '❌ خطا در دریافت اطلاعات سرویس.', (function_exists('botErrorKeyboard') ? botErrorKeyboard() : $keyboard), 'HTML');
         return;
     }
-    if (isset($DataUserOut['msg']) && $DataUserOut['msg'] == "User not found") {
+    if (isPanelUserMissing($DataUserOut)) {
         sendmessage($from_id, $textbotlang['users']['status']['usernotfound'], (function_exists('botRebuyKeyboard') ? botRebuyKeyboard($nameloc) : $keyboard), 'html');
         if (!empty($nameloc['id_invoice'])) {
             update("invoice", "Status", "disabledn", "id_invoice", $nameloc['id_invoice']);
@@ -1766,7 +1768,11 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $nameloc = select("invoice", "*", "username", $username, "select");
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
     $DataUserOut = $ManagePanel->DataUser($nameloc['Service_location'], $username);
-    $subscriptionurl = $DataUserOut['subscription_url'];
+    $subscriptionurl = $DataUserOut['subscription_url'] ?? '';
+    if ($subscriptionurl === '') {
+        sendmessage($from_id, '❌ لینک اشتراک در دسترس نیست.', $keyboard, 'HTML');
+        return;
+    }
     $textsub = "<code>$subscriptionurl</code>";
     $randomString = bin2hex(random_bytes(2));
     $urlimage = "$from_id$randomString.png";
@@ -1856,7 +1862,12 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         'data_limit' => $new_limit,
         'status' => 'active',
     ];
-    $ManagePanel->Modifyuser($username_emg, $inv['Service_location'], $config);
+    try {
+        $ManagePanel->Modifyuser($username_emg, $inv['Service_location'], $config);
+    } catch (Throwable $e) {
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
+    }
     updateSmartCronState($username_emg, $inv['Service_location'], 'emergency_used', 1);
     updateSmartCronState($username_emg, $inv['Service_location'], 'expired_notified', 0);
     updateSmartCronState($username_emg, $inv['Service_location'], 'warn_time_level', 0);
@@ -2224,10 +2235,6 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     if (function_exists('logWalletTx')) {
         logWalletTx($from_id, 'renew', $__price_ext, $Balance_Low_user, 'تمدید سرویس: ' . ($usernamepanel ?? ($nameloc['username'] ?? '')) . ($__ext_dc !== '' ? ' (کد تخفیف ' . $__ext_dc . ')' : ''));
     }
-    // نسخه 2.6.62: گزارش جدای کد تخفیف تمدید حذف شد (کد در گزارش «تمدید سرویس» می‌آید)
-    if (function_exists('recordSale')) {
-        recordSale($from_id, $__price_ext, 'renew', $usernamepanel ?? ($nameloc['username'] ?? null), $nameloc['id_invoice'] ?? null);
-    }
     // دکمه تأیید را غیرفعال کن تا دوباره زده نشود
     if (!empty($message_id)) {
         Editmessagetext($from_id, $message_id, "⏳ در حال تمدید سرویس <code>{$usernamepanel}</code> ...", json_encode(['inline_keyboard' => []]));
@@ -2276,6 +2283,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         sendmessage($from_id, "❌ تمدید با خطا مواجه شد. مبلغ تمدید به کیف پول برگشت.\nاز «سرویسهای من» دوباره تلاش کنید.", $keyboard, 'HTML');
         return;
     }
+    recordSale($from_id, $__price_ext, 'renew', $usernamepanel, $nameloc['id_invoice'] ?? null);
     $keyboardextendfnished = json_encode([
         'inline_keyboard' => [
             [
@@ -2370,7 +2378,10 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $usernameconfig = $dataget[1];
     $nameloc = select("invoice", "*", "username", $usernameconfig, "select");
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
-    $ManagePanel->Revoke_sub($marzban_list_get['name_panel'], $usernameconfig);
+    if (($ManagePanel->Revoke_sub($marzban_list_get['name_panel'], $usernameconfig)['status'] ?? '') !== 'successful') {
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
+    }
     $keyboardchange = json_encode([
         'inline_keyboard' => [
             [
@@ -2433,7 +2444,12 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $enabled_now = false;
     if (in_array($ptype, ['marzban', 'pasarguard'])) {
         $newstatus = ($cur === 'disabled') ? 'active' : 'disabled';
-        $ManagePanel->Modifyuser($usernameconfig, $marzban_list_get['name_panel'], ['status' => $newstatus]);
+        try {
+            $ManagePanel->Modifyuser($usernameconfig, $marzban_list_get['name_panel'], ['status' => $newstatus]);
+        } catch (Throwable $e) {
+            sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+            return;
+        }
         $enabled_now = ($newstatus === 'active');
     } else {
         telegram('answerCallbackQuery', [
@@ -2577,18 +2593,28 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         if (function_exists('logWalletTx')) {
             logWalletTx($from_id, 'extra_volume', intval($price_extra), $Balance_Low_user, 'خرید حجم اضافه: ' . ($nameloc['username'] ?? ''));
         }
-        if (function_exists('recordSale')) {
-            recordSale($from_id, $price_extra, 'extra_volume', $nameloc['username'] ?? ($user['Processing_value'] ?? null), $nameloc['id_invoice'] ?? null);
+    }
+    try {
+        $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $nameloc['username']);
+        if (!isset($DataUserOut['data_limit']) || $DataUserOut['data_limit'] <= 0) {
+            throw new RuntimeException('Missing or unlimited data limit');
         }
+        $data_limit = $DataUserOut['data_limit'] + ($volume * pow(1024, 3));
+        $ManagePanel->Modifyuser($nameloc['username'], $marzban_list_get['name_panel'], ['data_limit' => $data_limit]);
+    } catch (Throwable $e) {
+        if ($Balance_Low_user !== null && $Balance_Low_user !== false) {
+            atomicAddBalance($from_id, $price_extra);
+            $balance = select('user', 'Balance', 'id', $from_id, 'select');
+            logWalletTx($from_id, 'refund', $price_extra, intval($balance['Balance'] ?? 0), 'برگشت خرید حجم: ' . $nameloc['username']);
+        }
+        if (is_array($__extra_lock)) paymentReleaseLock($__extra_lock);
+        error_log('Extra volume: ' . $e->getMessage());
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
     }
-    $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $user['Processing_value']);
-    $data_limit = $DataUserOut['data_limit'] + ($volume * pow(1024, 3));
-    if (($marzban_list_get['type'] == "marzban" || $marzban_list_get['type'] == "pasarguard")) {
-        $datam = array(
-            "data_limit" => $data_limit
-        );
+    if ($Balance_Low_user !== null) {
+        recordSale($from_id, $price_extra, 'extra_volume', $nameloc['username'], $nameloc['id_invoice'] ?? null);
     }
-    $ManagePanel->Modifyuser($nameloc['username'], $marzban_list_get['name_panel'], $datam);
     $keyboardextrafnished = json_encode([
         'inline_keyboard' => [
             [
@@ -2665,7 +2691,10 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $username = $dataget[1];
     $nameloc = select("invoice", "*", "username", $username, "select");
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
-    $ManagePanel->RemoveUser($nameloc['Service_location'], $nameloc['username']);
+    if (($ManagePanel->RemoveUser($nameloc['Service_location'], $nameloc['username'])['status'] ?? '') !== 'successful') {
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
+    }
     update('invoice', 'status', 'removebyuser', 'id_invoice', $nameloc['id_invoice']);
     $tetremove = sprintf(
         $textbotlang['Admin']['Report']['NotifRemoveByUser'],

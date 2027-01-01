@@ -29,7 +29,6 @@ class ManagePanel
             return $Output;
         }
         $panel_type = strtolower(trim(strval($Get_Data_Panel['type'] ?? '')));
-        // پاسارگارد همان API مرزبان
         if (in_array($panel_type, ['marzban', 'pasarguard', 'pasar_guard', 'pasarguard_panel'], true)) {
             //create user
             $ConnectToPanel = adduser($usernameC, $expire, $data_limit, $Get_Data_Panel['name_panel'], $is_test);
@@ -47,16 +46,11 @@ class ManagePanel
                 $Output['msg'] = $data_Output['msg'] ?? $data_Output['message'] ?? 'ساخت کاربر ناموفق (بدون نام کاربری در پاسخ پنل)';
                 $Output['username'] = null;
             } else {
-                if (!isset($data_Output['subscription_url'])) {
-                    $data_Output['subscription_url'] = '';
-                }
-                if (!preg_match('/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(:\d+)?((\/[^\s\/]+)+)?$/', $data_Output['subscription_url'])) {
-                    $data_Output['subscription_url'] = $Get_Data_Panel['url_panel'] . "/" . ltrim($data_Output['subscription_url'], "/");
-                }
+                $data_Output['subscription_url'] = botSubscriptionUrl($Get_Data_Panel['url_panel'], $data_Output['subscription_url'] ?? null);
                 $Output['status'] = 'successful';
                 $Output['username'] = $data_Output['username'];
                 $Output['subscription_url'] = $data_Output['subscription_url'];
-                $Output['configs'] = ($data_Output['links'] ?? []);
+                $Output['configs'] = botPanelLinks($data_Output['links'] ?? []);
             }
         } else {
             $Output['status'] = 'Unsuccessful';
@@ -83,29 +77,19 @@ class ManagePanel
                     'msg' => 'ارتباط با پنل برقرار نشد یا پاسخ نامعتبر بود'
                 );
             }
-            if (!empty($UsernameData['detail']) && empty($UsernameData['username'])) {
-                return array(
-                    'status' => 'Unsuccessful',
-                    'msg' => botSafeStr($UsernameData['detail'])
-                );
+            if (empty($UsernameData['username']) || !botPanelUsageValid($UsernameData)) {
+                return botPanelFailure($UsernameData);
             }
-            if (empty($UsernameData['username'])) {
-                return array(
-                    'status' => 'Unsuccessful',
-                    'msg' => botSafeStr($UsernameData['detail'] ?? $UsernameData['msg'] ?? 'کاربر در پنل یافت نشد')
-                );
-            }
-            $UsernameData['subscription_url'] = botSafeStr($UsernameData['subscription_url'] ?? '');
-            if ($UsernameData['subscription_url'] === '' || !preg_match('/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(:\d+)?((\/[^\s\/]+)+)?$/', $UsernameData['subscription_url'])) {
-                $UsernameData['subscription_url'] = rtrim(strval($Get_Data_Panel['url_panel'] ?? ''), '/') . '/' . ltrim($UsernameData['subscription_url'], '/');
-            }
+            $UsernameData['subscription_url'] = botSubscriptionUrl($Get_Data_Panel['url_panel'], $UsernameData['subscription_url'] ?? null);
             // نرمال‌سازی تاریخ انقضا برای پاسارگارد / مرزبان جدید
             if ($UsernameData['status'] == 'on_hold') {
                 $UsernameData['expire'] = 0;
             } elseif (!empty($UsernameData['expire'])) {
                 if (!is_numeric($UsernameData['expire'])) {
+                    if (!is_string($UsernameData['expire'])) return botPanelFailure([]);
                     $parsed = strtotime($UsernameData['expire']);
-                    $UsernameData['expire'] = $parsed !== false ? $parsed : 0;
+                    if ($parsed === false) return botPanelFailure([]);
+                    $UsernameData['expire'] = $parsed;
                 } else {
                     $UsernameData['expire'] = intval($UsernameData['expire']);
                     if ($UsernameData['expire'] > 9999999999) {
@@ -115,7 +99,7 @@ class ManagePanel
             } else {
                 $UsernameData['expire'] = 0;
             }
-            $links = $UsernameData['links'] ?? [];
+            $links = botPanelLinks($UsernameData['links'] ?? []);
             if ((!is_array($links) || count($links) == 0) && !empty($UsernameData['subscription_url'])) {
                 $sub = $UsernameData['subscription_url'];
                 // پاسارگارد / مرزبان جدید: کانفیگ‌های تکی از /links
@@ -186,9 +170,7 @@ class ManagePanel
             } else {
                 $config = new ManagePanel();
                 $Data_User = $config->DataUser($name_panel, $username);
-                if (!preg_match('/^(https?:\/\/)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(:\d+)?((\/[^\s\/]+)+)?$/', $Data_User['subscription_url'])) {
-                    $Data_User['subscription_url'] = $Get_Data_Panel['url_panel'] . "/" . ltrim($Data_User['subscription_url'], "/");
-                }
+                if (empty($Data_User['subscription_url'])) return botPanelFailure($Data_User);
                 $Output = array(
                     'status' => 'successful',
                     'configs' => $Data_User['links'],
@@ -235,8 +217,11 @@ class ManagePanel
         global $connect;
         $Get_Data_Panel = select("marzban_panel", "*", "name_panel", $name_panel, "select");
         if ($Get_Data_Panel['type'] == "marzban" || $Get_Data_Panel['type'] == "pasarguard") {
-            ResetUserDataUsage($username, $name_panel);
+            $result = ResetUserDataUsage($username, $name_panel);
+            if (empty($result['username'])) throw new RuntimeException('Panel reset failed');
+            return $result;
         }
+        throw new RuntimeException('Unsupported panel for reset');
     }
     function Modifyuser($username, $name_panel, $config = array())
     {
@@ -248,6 +233,14 @@ class ManagePanel
             // به‌اشتباه و بدون ارجاع صریح صدا زده می‌شد (بازگشتی بی‌اثر) و نتیجه هم return نمی‌شد؛
             // یعنی تمدید سرویس برای مرزبان/پاسارگارد واقعاً به پنل اعمال نمی‌شد.
             $Output = \Modifyuser($name_panel, $username, $config);
+        }
+        if (!botPanelChangeConfirmed($Output, $config)) {
+            // A lost response does not mean the write failed. Read back once, never replay the PUT.
+            $current = getuser($username, $name_panel);
+            if (!botPanelChangeConfirmed($current, $config)) {
+                throw new RuntimeException('Panel update unconfirmed');
+            }
+            return $current;
         }
         return $Output;
     }

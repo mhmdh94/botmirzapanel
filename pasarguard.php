@@ -152,61 +152,41 @@ function token_panel($code_panel){
 
 #-----------------------------#
 
-function getuser($usernameac,$location)
+function panelUserRequest($location, $username, $method, $suffix = '', $payload = null)
 {
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
-    if (!$marzban_list_get || !is_array($marzban_list_get)) {
-        return ['detail' => 'Panel Not Found', 'username' => null];
+    static $versions = [];
+    $panel = select('marzban_panel', '*', 'name_panel', $location, 'select');
+    if (!$panel || trim((string) $username) === '') return ['detail' => 'Invalid panel or username'];
+    $token = token_panel($panel['id']);
+    if (empty($token['access_token'])) return ['detail' => 'Panel authentication failed'];
+    $type = strtolower(trim($panel['type'] ?? ''));
+    $base = rtrim($panel['url_panel'], '/');
+    if ($type !== 'marzban' && !isset($versions[$base])) {
+        $stats = Get_System_Stats($location);
+        $versions[$base] = $stats['version'] ?? '';
     }
-    $Check_token = token_panel($marzban_list_get['id']);
-    if (!is_array($Check_token) || empty($Check_token['access_token'])) {
-        $te = is_array($Check_token) ? strval($Check_token['errror'] ?? $Check_token['error'] ?? $Check_token['detail'] ?? '') : '';
-        return ['detail' => ($te !== '' ? $te : 'ارتباط با پنل برقرار نشد'), 'username' => null];
-    }
-    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac;
-    $header_value = 'Bearer ';
-
+    $url = $base . botUserPath($type, $versions[$base] ?? '', $username) . $suffix;
     $ch = marzban_curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_HTTPGET, true);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        'Accept: application/json',
-        'Authorization: ' . $header_value .  $Check_token['access_token']
-    ));
-
-    $output = curl_exec($ch);
+    curl_setopt_array($ch, [
+        CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json',
+            'Authorization: Bearer ' . $token['access_token']],
+    ]);
+    if ($payload !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload, JSON_THROW_ON_ERROR));
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    if ($output === false || $output === null || $output === '') {
-        return ['detail' => 'پاسخ خالی از پنل (قطع یا timeout)', 'username' => null];
-    }
-    $data_useer = json_decode($output, true);
-    if (!is_array($data_useer)) {
-        return ['detail' => 'پاسخ نامعتبر از پنل', 'username' => null];
-    }
-    return $data_useer;
+    return botUserResponse($method, $code, $body, $username);
 }
-#-----------------------------#
-function ResetUserDataUsage($usernameac,$location)
+
+function getuser($usernameac, $location)
 {
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
-    $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac.'/reset';
-    $header_value = 'Bearer ';
+    return panelUserRequest($location, $usernameac, 'GET');
+}
 
-    $ch = marzban_curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_POST , true);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        'Accept: application/json',
-        'Authorization: ' . $header_value .  $Check_token['access_token']
-    ));
-
-    $output = curl_exec($ch);
-    curl_close($ch);
-    $data_useer = json_decode($output, true);
-    return $data_useer;
+function ResetUserDataUsage($usernameac, $location)
+{
+    return panelUserRequest($location, $usernameac, 'POST', '/reset');
 }
 #-----------------------------#
 function adduser($username,$expire,$data_limit,$location,$is_test = false)
@@ -237,26 +217,27 @@ function adduser($username,$expire,$data_limit,$location,$is_test = false)
         }
     }
 
-    // group_ids الزامی در پاسارگارد — همه گروه‌های ادمین پنل
-    $group_ids = resolve_panel_group_ids($location, $is_test, $marzban_list_get);
-    if (!is_array($group_ids) || count($group_ids) === 0) {
-        // تلاش مجدد با رفرش توکن
-        update("marzban_panel", "datelogin", null, "name_panel", $location);
+    if (($marzban_list_get['type'] ?? '') !== 'marzban') {
         $group_ids = resolve_panel_group_ids($location, $is_test, $marzban_list_get);
-    }
-    if (is_array($group_ids) && count($group_ids) > 0) {
-        $data['group_ids'] = array_map('intval', array_values($group_ids));
-    } else {
-        if (function_exists('botErrorLog')) { botErrorLog('adduser no group_ids', ['panel' => $location], 'ERROR', 'panel'); } else { error_log("marzban adduser: no group_ids for panel={$location}"); }
-        $diag = function_exists('diagnose_panel_group_failure')
-            ? diagnose_panel_group_failure($location)
-            : 'خواندن گروه از پنل ناموفق بود. اتصال پنل و تعریف گروه را بررسی کنید.';
-        return json_encode([
-            'detail' => $diag,
-            'msg' => 'no_group_ids',
-            'username' => null,
-            'status' => 'Unsuccessful',
-        ], JSON_UNESCAPED_UNICODE);
+        if (!is_array($group_ids) || count($group_ids) === 0) {
+            // تلاش مجدد با رفرش توکن
+            update("marzban_panel", "datelogin", null, "name_panel", $location);
+            $group_ids = resolve_panel_group_ids($location, $is_test, $marzban_list_get);
+        }
+        if (is_array($group_ids) && count($group_ids) > 0) {
+            $data['group_ids'] = array_map('intval', array_values($group_ids));
+        } else {
+            if (function_exists('botErrorLog')) { botErrorLog('adduser no group_ids', ['panel' => $location], 'ERROR', 'panel'); } else { error_log("marzban adduser: no group_ids for panel={$location}"); }
+            $diag = function_exists('diagnose_panel_group_failure')
+                ? diagnose_panel_group_failure($location)
+                : 'خواندن گروه از پنل ناموفق بود. اتصال پنل و تعریف گروه را بررسی کنید.';
+            return json_encode([
+                'detail' => $diag,
+                'msg' => 'no_group_ids',
+                'username' => null,
+                'status' => 'Unsuccessful',
+            ], JSON_UNESCAPED_UNICODE);
+        }
     }
 
     if ($marzban_list_get['inbounds'] != null && $marzban_list_get['inbounds'] != "null") {
@@ -290,15 +271,17 @@ function adduser($username,$expire,$data_limit,$location,$is_test = false)
     curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
 
     $response = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-
-    return $response;
+    return json_encode(botUserResponse('POST', $code, $response, $username), JSON_UNESCAPED_UNICODE);
 }
 //----------------------------------
 function Get_System_Stats($location){
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
+    if (!$marzban_list_get) return [];
     $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/system';
+    if (empty($Check_token['access_token'])) return [];
+    $url = rtrim($marzban_list_get['url_panel'], '/') . '/api/system';
     $header_value = 'Bearer ';
 
     $ch = marzban_curl_init();
@@ -311,80 +294,26 @@ function Get_System_Stats($location){
     ));
 
     $output = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    if ($code !== 200 || !is_string($output)) return [];
     $Get_System_Stats = json_decode($output, true);
     return $Get_System_Stats;
 }
 //----------------------------------
-function removeuser($location,$username)
+function removeuser($location, $username)
 {
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
-    $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/'.$username;
-    $header_value = 'Bearer ';
-
-    $ch = marzban_curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
-    curl_setopt($ch, CURLOPT_HTTPGET, true);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        'Accept: application/json',
-        'Authorization: ' . $header_value .  $Check_token['access_token']
-    ));
-
-    $output = curl_exec($ch);
-    curl_close($ch);
-    $data_useer = json_decode($output, true);
-    return $data_useer;
-}
-//----------------------------------
-function Modifyuser($location,$username,array $data)
-{
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
-    $Check_token = token_panel($marzban_list_get['id']);
-    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/'.$username;
-    $payload = json_encode($data);
-$ch = marzban_curl_init();
-curl_setopt($ch, CURLOPT_URL, $url);
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
-curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
-$headers = array();
-$headers[] = 'Accept: application/json';
-$headers[] = 'Authorization: Bearer '.$Check_token['access_token'];
-$headers[] = 'Content-Type: application/json';
-curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-
-$result = curl_exec($ch);
-curl_close($ch);
-     $data_useer = json_decode($result, true);
-    return $data_useer;
+    return panelUserRequest($location, $username, 'DELETE');
 }
 
-#-----------------------------------------------#
-function revoke_sub($username,$location)
+function Modifyuser($location, $username, array $data)
 {
-    global $connect;
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
-    $Check_token = token_panel($marzban_list_get['id']);
-    $usernameac = $username;
-    $url =  $marzban_list_get['url_panel'].'/api/user/by-username/' . $usernameac.'/revoke_sub';
-    $header_value = 'Bearer ';
+    return panelUserRequest($location, $username, 'PUT', '', $data);
+}
 
-    $ch = marzban_curl_init();
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_POST , true);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-        'Accept: application/json',
-        'Authorization: ' . $header_value .  $Check_token['access_token']
-    ));
-
-    $output = curl_exec($ch);
-    curl_close($ch);
-    $data_useer = json_decode($output, true);
-    return $data_useer;
+function revoke_sub($username, $location)
+{
+    return panelUserRequest($location, $username, 'POST', '/revoke_sub');
 }
 
 //----------------------------------

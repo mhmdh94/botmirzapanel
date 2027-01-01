@@ -3363,10 +3363,9 @@ elseif (preg_match('/admrmsvc_(\w+)/', $datain, $dataget)) {
         deletemessage($from_id, $message_id);
         sendmessage($from_id, $textbotlang['users']['status']['usernotfound'] ?? '❌ سرویس یافت نشد.', null, 'HTML');
     } else {
-        try {
-            $ManagePanel->RemoveUser($__rm_nameloc['Service_location'], $__rm_nameloc['username']);
-        } catch (Throwable $__rm_e) {
-            error_log('admrmsvcconfirm RemoveUser: ' . $__rm_e->getMessage());
+        if (($ManagePanel->RemoveUser($__rm_nameloc['Service_location'], $__rm_nameloc['username'])['status'] ?? '') !== 'successful') {
+            sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+            return;
         }
         update('invoice', 'status', 'removebyuser', 'id_invoice', $__rm_nameloc['id_invoice']);
         if (function_exists('sendChannelReport')) {
@@ -3434,12 +3433,9 @@ if (isset($datain) && ($datain === 'rmsvc_no' || preg_match('/^rmsvc_ok_([A-Za-z
         return;
     }
     $__su = strval($info_product['username']);
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $info_product['Service_location'], "select");
-    if (is_array($marzban_list_get)) {
-        $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $__su);
-        if (isset($DataUserOut['status'])) {
-            $ManagePanel->RemoveUser($marzban_list_get['name_panel'], $__su);
-        }
+    if (($ManagePanel->RemoveUser($info_product['Service_location'], $__su)['status'] ?? '') !== 'successful') {
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
     }
     // v2.6.163: keep sales history - mark removed instead of deleting
     $stmt = $pdo->prepare("UPDATE invoice SET status = 'removedbyadmin' WHERE id_invoice = ?");
@@ -4452,10 +4448,10 @@ if (preg_match('/rejectremoceserviceadmin-(\w+)/', $datain, $dataget)) {
         sendmessage($from_id, $textbotlang['users']['status']['residaccepted'], $keyboardadmin, 'HTML');
         return;
     }
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
-    $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $__svc);
-    if (isset($DataUserOut['status'])) {
-        $ManagePanel->RemoveUser($marzban_list_get['name_panel'], $__svc);
+    if (($ManagePanel->RemoveUser($nameloc['Service_location'], $__svc)['status'] ?? '') !== 'successful') {
+        $pdo->prepare("UPDATE cancel_service SET status = 'waiting' WHERE username = ? AND status = 'accept'")->execute([$__svc]);
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
     }
     update("invoice", "status", "removedbyadmin", "username", $__svc);
     $pricecancel = number_format($__amt);
