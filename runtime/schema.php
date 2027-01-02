@@ -1,6 +1,28 @@
 <?php
 // Additive, resumable upgrades. Keep old rows and old columns readable by the previous release.
-const BOT_SCHEMA_REV = 216;
+const BOT_SCHEMA_REV = 217;
+
+function botEnsureReferralColumns(PDO $db)
+{
+    $required = [
+        'user' => [
+            'prev_user_check' => "VARCHAR(5) DEFAULT '0'",
+            'prev_user_verified_by' => "VARCHAR(255) DEFAULT ''",
+            'prev_user_exempt' => "VARCHAR(5) DEFAULT '1'",
+            'prev_user_locked' => "VARCHAR(5) DEFAULT '0'",
+        ],
+        'setting' => ['require_prev_user' => "VARCHAR(5) DEFAULT '0'"],
+    ];
+    $check = $db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+    foreach ($required as $table => $columns) {
+        $check->execute([$table]);
+        $existing = $check->fetchAll(PDO::FETCH_COLUMN);
+        if (!$existing) continue;
+        foreach (array_diff_key($columns, array_flip($existing)) as $column => $definition) {
+            $db->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+        }
+    }
+}
 function botMigrate(PDO $db)
 {
     static $done = false;
@@ -54,7 +76,10 @@ function botMigrate(PDO $db)
                 $db->exec("CREATE INDEX $name ON `$table` ($sql)");
             }
         }
-        if (!$sqlite && function_exists('ensureBotRuntimeSchema')) ensureBotRuntimeSchema();
+        if (!$sqlite) {
+            botEnsureReferralColumns($db);
+            if (function_exists('ensureBotRuntimeSchema')) ensureBotRuntimeSchema();
+        }
         $db->prepare('INSERT INTO bot_schema VALUES (?,?)')->execute([BOT_SCHEMA_REV,time()]);
         $done = true;
     } finally {

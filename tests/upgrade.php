@@ -36,8 +36,12 @@ foreach (['user' => ['prev_user_check', 'prev_user_verified_by', 'prev_user_exem
 }
 require 'table.php';
 ob_end_clean();
+$pdo->exec('ALTER TABLE user DROP COLUMN prev_user_check');
+$pdo->exec('ALTER TABLE setting DROP COLUMN require_prev_user');
 $pdo->exec("INSERT INTO invoice(id_invoice,id_user,username,Status,price_product) VALUES ('legacy','2002','old','unpaid','45000')");
 botMigrate($pdo);
+$pdo->query('SELECT prev_user_check FROM user');
+$pdo->query('SELECT require_prev_user FROM setting');
 if (!botFindInvoice($pdo,'2002','old','legacy')) throw new Exception('Lost legacy invoice');
 if (is_file('error_log')) throw new Exception(file_get_contents('error_log'));
 $indexes = $pdo->query('SHOW INDEX FROM invoice')->fetchAll();
