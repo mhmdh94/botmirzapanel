@@ -280,8 +280,9 @@ function getCryptoRatesToman()
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_TIMEOUT => 10,
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
             CURLOPT_HTTPHEADER => ['Accept: application/json'],
         ]);
         $raw = curl_exec($ch);
