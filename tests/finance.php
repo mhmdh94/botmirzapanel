@@ -61,4 +61,13 @@ try {
 } catch (LogicException $e) {}
 verifyMoney(botWallet($db,1,0) === 300700);
 verifyMoney((int)$db->query('SELECT COUNT(*) FROM bot_ledger WHERE after_amount<>before_amount+delta')->fetchColumn()===0);
+$quote = botCreateExtraQuote($db,1,'a',1,1000);
+verifyMoney(strlen($quote) === 24);
+verifyMoney(botConsumeExtraQuote($db,2,$quote) === null);
+verifyMoney(botConsumeExtraQuote($db,1,$quote) === ['a',1,1000]);
+verifyMoney(botConsumeExtraQuote($db,1,$quote) === null);
+verifyMoney(botCreateExtraQuote($db,1,'a',1,0) === null);
+$expired = botCreateExtraQuote($db,1,'a',2,1000);
+botQuery($db,'UPDATE bot_state SET touched=? WHERE k=?',time()-901,'extra-quote:1:'.$expired);
+verifyMoney(botConsumeExtraQuote($db,1,$expired) === null);
 echo "$checks financial checks passed\n";

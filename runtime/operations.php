@@ -145,7 +145,8 @@ function botRecoverPayments()
     $events = (int)$pdo->query("SELECT COUNT(*) FROM bot_queue WHERE state='review'")->fetchColumn();
     if ($review || $events) botTechAlert('job_review',"⚠️ نیاز به بررسی: $review پرداخت و $events عملیات نیمه‌کاره",21600);
     botQuery($pdo,"DELETE FROM bot_queue WHERE state='done' AND due<? LIMIT 1000",$now-172800);
-    botQuery($pdo,"DELETE FROM bot_state WHERE (k LIKE 'tap:%' OR k LIKE 'rate:%' OR k LIKE 'missing:%') AND touched<? LIMIT 1000",$now-86400);
+    botQuery($pdo,"DELETE FROM bot_state WHERE (k LIKE 'tap:%' OR k LIKE 'rate:%' OR k LIKE 'missing:%'
+        OR k LIKE 'extra-quote:%' OR k LIKE 'extra-target:%') AND touched<? LIMIT 1000",$now-86400);
     if (!botState('wallet-check',3600)) {
         botPutState('wallet-check',1);
         $diff = $pdo->query("SELECT l.uid FROM bot_ledger l JOIN user u ON u.id=CAST(l.uid AS CHAR)

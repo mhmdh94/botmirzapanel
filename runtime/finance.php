@@ -163,6 +163,29 @@ function botInvoiceExists($column, $value)
     return (bool)botQuery($pdo,"SELECT 1 FROM invoice WHERE $column=? LIMIT 1",$value)->fetchColumn();
 }
 
+function botCreateExtraQuote(PDO $db, $uid, $invoice, int $volume, int $unitPrice)
+{
+    if ($volume < 1 || $unitPrice < 1 || $volume > intdiv(2147483647,$unitPrice)) {
+        return null;
+    }
+    $token = bin2hex(random_bytes(12));
+    botQuery($db,'INSERT INTO bot_state(k,v,touched) VALUES (?,?,?)',
+        'extra-quote:'.$uid.':'.$token,
+        json_encode([$invoice,$volume,$unitPrice*$volume],JSON_THROW_ON_ERROR),time());
+    return $token;
+}
+
+function botConsumeExtraQuote(PDO $db, $uid, $token)
+{
+    return botTransaction($db,static function () use ($db,$uid,$token) {
+        $key = 'extra-quote:'.$uid.':'.$token;
+        $quote = botQuery($db,'SELECT v FROM bot_state WHERE k=? AND touched>=?'.botForUpdate($db),
+            $key,time()-900)->fetchColumn();
+        if ($quote === false || !botQuery($db,'DELETE FROM bot_state WHERE k=?',$key)->rowCount()) return null;
+        return json_decode($quote,true,512,JSON_THROW_ON_ERROR);
+    });
+}
+
 function getPaymentCreditAmount($Payment_report)
 {
     $invoice = strval($Payment_report['invoice'] ?? '');

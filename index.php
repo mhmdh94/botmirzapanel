@@ -2,7 +2,7 @@
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.218";
+$version = "2.6.219";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -2428,7 +2428,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         return;
     }
     update("user", "Processing_value", $username, "id", $from_id);
-    $textextra = " .";
+    botPutState('extra-target:'.$from_id, (string)$__inv_ev['id_invoice']);
     sendmessage($from_id, sprintf($textbotlang['users']['Extra_volume']['VolumeValue'], $setting['Extra_volume']), $backuser, 'HTML');
     step('getvolumeextra', $from_id);
 } elseif ($user['step'] == "getvolumeextra") {
@@ -2444,25 +2444,37 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
         sendmessage($from_id, $textbotlang['users']['Extra_volume']['invalidprice'], $backuser, 'HTML');
         return;
     }
-    $priceextra = $text;
+    $extraInvoice = botQuery($pdo,'SELECT id_invoice FROM invoice WHERE id_invoice=? AND id_user=?',
+        (string)botState('extra-target:'.$from_id,900),$from_id)->fetchColumn();
+    $unitPrice = (int)$setting['Extra_volume'];
+    $token = $extraInvoice ? botCreateExtraQuote($pdo,$from_id,$extraInvoice,(int)$text,$unitPrice) : null;
+    if ($token === null) {
+        sendmessage($from_id,'پیش‌فاکتور حجم صادر نشد. قیمت یا وضعیت سرویس را بررسی کنید.',$keyboard,'HTML');
+        step('home',$from_id);
+        return;
+    }
     $keyboardsetting = json_encode([
         'inline_keyboard' => [
             [
-                ['text' => $textbotlang['users']['Extra_volume']['extracheck'], 'callback_data' => 'confirmaextra_' . $text],
+                ['text' => $textbotlang['users']['Extra_volume']['extracheck'], 'callback_data' => 'confirmaextra_q' . $token],
             ]
         ]
     ]);
-    $priceextra = number_format($priceextra * $setting['Extra_volume']);
-    $setting['Extra_volume'] = number_format($setting['Extra_volume']);
-    $textextra = sprintf($textbotlang['users']['Extra_volume']['invoiceExtraVolume'], $setting['Extra_volume'], $priceextra, $text);
+    $priceextra = number_format((int)$text * $unitPrice);
+    $textextra = sprintf($textbotlang['users']['Extra_volume']['invoiceExtraVolume'], number_format($unitPrice), $priceextra, $text);
     sendmessage($from_id, $textextra, $keyboardsetting, 'HTML');
     step('home', $from_id);
-} elseif (preg_match('/confirmaextra_(\w+)/', $datain, $dataget)) {
-    if (!ctype_digit($dataget[1]) || (int)$dataget[1] < 1 || (function_exists('isExtraVolumeEnabled') && !isExtraVolumeEnabled())) return;
-    $volume = (int)$dataget[1];
-    $price_extra = intval($setting['Extra_volume']) * intval($volume);
+} elseif (preg_match('/^confirmaextra_(\w+)$/D', $datain, $dataget)) {
+    if (!isExtraVolumeEnabled()) return;
+    $quote = preg_match('/^q([a-f0-9]{24})$/D',$dataget[1],$token)
+        ? botConsumeExtraQuote($pdo,$from_id,$token[1]) : null;
+    if ($quote === null) {
+        sendmessage($from_id,'این پیش‌فاکتور منقضی شده یا قبلاً استفاده شده. دوباره از صفحهٔ سرویس اقدام کنید.',$keyboard,'HTML');
+        return;
+    }
+    [$invoiceId,$volume,$price_extra] = $quote;
     Editmessagetext($from_id, $message_id, $text_callback, json_encode(['inline_keyboard' => []]));
-    $nameloc = select("invoice", "*", "username", $user['Processing_value'], "select");
+    $nameloc = select("invoice", "*", "id_invoice", $invoiceId, "select");
     if (!$nameloc || (string)$nameloc['id_user'] !== (string)$from_id) {
         sendmessage($from_id, $textbotlang['users']['status']['error'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : null), 'html');
         return;
@@ -2480,7 +2492,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     }
     $__extra_lock = null;
     $Balance_Low_user = null;
-    if (intval($setting['Extra_volume']) != 0 && $price_extra > 0) {
+    if ($price_extra > 0) {
         $__extra_lock = function_exists('paymentAcquireLock') ? paymentAcquireLock($from_id, 'extra') : true;
         if ($__extra_lock === null) {
             sendmessage($from_id, $textbotlang['users']['busy_request'] ?? "⏳ درخواست قبلی در حال انجام است. چند لحظه صبر کنید.", $keyboard, 'HTML');
@@ -2503,6 +2515,9 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
                 step('home', $from_id);
                 return;
             }
+            // This payment adds wallet credit. It must not reuse a previous order.
+            update("user", "Processing_value_tow", "0", "id", $from_id);
+            update("user", "Processing_value_one", "0", "id", $from_id);
             update("user", "Processing_value", $Balance_prim, "id", $from_id);
             if (function_exists('presentPaymentMethods')) {
                 presentPaymentMethods($from_id, $textbotlang['users']['sell']['None-credit'] . (function_exists('botShortfallLine') ? botShortfallLine($Balance_prim) : '') . "\n\n" . ($textbotlang['users']['Balance']['selectPatment'] ?? '💵 روش پرداخت را انتخاب کنید'), $message_id);
@@ -2546,7 +2561,7 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $keyboardextrafnished = json_encode([
         'inline_keyboard' => [
             [
-                ['text' => $textbotlang['users']['status']['backservice'], 'callback_data' => "product_" . $user['Processing_value']],
+                ['text' => $textbotlang['users']['status']['backservice'], 'callback_data' => "product_" . $nameloc['username']],
             ]
         ]
     ]);
