@@ -31,7 +31,7 @@ try {
         affiliatescount varchar(100) NOT NULL,
         affiliates varchar(100) NOT NULL,
         verify varchar(50) NOT NULL,
-        username varchar(1000) NOT NULL)
+        username varchar(1000) NOT NULL, prev_user_check VARCHAR(5) DEFAULT '0', prev_user_verified_by VARCHAR(255) DEFAULT '', prev_user_exempt VARCHAR(5) DEFAULT '1', prev_user_locked VARCHAR(5) DEFAULT '0')
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
             echo "table User".mysqli_error($connect);
@@ -115,7 +115,7 @@ try {
     $table_exists = ($result->num_rows > 0);
     $tableName = "setting";
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE setting (
+        $result = $connect->query("CREATE TABLE setting (require_prev_user VARCHAR(5) DEFAULT '0',
         Bot_Status varchar(200)  CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         help_Status varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         roll_Status varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
