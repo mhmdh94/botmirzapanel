@@ -274,10 +274,7 @@ function getCryptoRatesToman()
     if ($rates !== null) return $rates;
 
     $rates = array_fill_keys(array_keys(getCurrencyCoinsMeta()), null);
-    $url = 'https://apiv2.nobitex.ir/market/stats?' . http_build_query([
-        'srcCurrency' => implode(',', array_keys($rates)),
-        'dstCurrency' => 'rls',
-    ]);
+    $url = 'https://apiv2.nobitex.ir/market/stats?srcCurrency=usdt,trx,gram,bnb&dstCurrency=rls';
 
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
