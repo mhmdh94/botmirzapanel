@@ -35,7 +35,6 @@ function update($table, $field, $newValue, $whereField = null, $whereValue = nul
         "DiscountSell",
         "affiliates",
         "cancel_service",
-        "category"
     ];
     if(!in_array($table, $tables))return;
     $GLOBALS['botRevision'][$table] = ($GLOBALS['botRevision'][$table] ?? 0) + 1;
@@ -3382,7 +3381,6 @@ function buildAdminShopInlineKeyboard()
         'inline_keyboard' => [
             [
                 ['text' => '📦 مدیریت محصولات', 'callback_data' => 'navshop_prod'],
-                ['text' => '📁 دسته‌بندی', 'callback_data' => 'navshop_cat'],
             ],
             [
                 ['text' => $vol, 'callback_data' => 'navshop_vol'],
@@ -3411,7 +3409,6 @@ function buildAdminShopSectionText()
     // نسخه 2.4.2: خلاصه عددی فروشگاه
     $prod = botAdmCount("SELECT COUNT(*) FROM product");
     $hid = (function_exists('botProductHiddenColumnExists') && botProductHiddenColumnExists()) ? botAdmCount("SELECT COUNT(*) FROM product WHERE is_hidden = 1") : 0;
-    $cat = botAdmCount("SELECT COUNT(*) FROM category");
     $dsc_all = botAdmCount("SELECT COUNT(*) FROM DiscountSell");
     $dsc_act = botAdmCount("SELECT COUNT(*) FROM DiscountSell WHERE CAST(usedDiscount AS SIGNED) < CAST(limitDiscount AS SIGNED)");
     $gift = botAdmCount("SELECT COUNT(*) FROM Discount");
@@ -3419,7 +3416,6 @@ function buildAdminShopSectionText()
     $ut_on = !(is_array($st) && isset($st['status_usertest']) && strval($st['status_usertest']) === '0');
     return "🏬 <b>بخش فروشگاه</b>\n\n"
         . "📦 محصولات: <b>" . number_format($prod) . "</b> (نمایش: <b>" . number_format(max(0, $prod - $hid)) . "</b> | مخفی: <b>" . number_format($hid) . "</b>)\n"
-        . "📁 دسته‌بندی‌ها: <b>" . number_format($cat) . "</b>\n"
         . "🎟 کد تخفیف: <b>" . number_format($dsc_act) . "</b> فعال از <b>" . number_format($dsc_all) . "</b>\n"
         . "🎁 کد هدیه: <b>" . number_format($gift) . "</b>\n"
         . "🔑 اکانت تست: <b>" . ($ut_on ? '✅ روشن' : '❌ خاموش') . "</b>\n"
@@ -7901,7 +7897,6 @@ function ensureFeatureSettingsColumns()
         'Channel_Report' => '0',
         'copy_cart' => '0',
         'status_verify' => '0',
-        'statuscategory' => '1',
         // قابلیت‌های فورک
         'force_channel' => '1',
         'show_balance' => '0',
@@ -8353,41 +8348,6 @@ function adminPanelGroupsText($panel)
     }
 }
 
-function adminCategoriesListKeyboard()
-{
-    global $pdo;
-    $rows = [];
-    try {
-        $st = $pdo->query("SELECT * FROM category ORDER BY id ASC");
-        $rows = $st ? $st->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (Throwable $e) {
-        $rows = [];
-    }
-    $kb = ['inline_keyboard' => []];
-    $n = count($rows);
-    if (!$rows) {
-        $kb['inline_keyboard'][] = [['text' => 'هنوز دسته‌ای نیست', 'callback_data' => 'adm_noop']];
-    } else {
-        foreach ($rows as $c) {
-            $id = intval($c['id'] ?? 0);
-            $remark = strval($c['remark'] ?? '-');
-            if (mb_strlen($remark) > 30) {
-                $remark = mb_substr($remark, 0, 28) . '…';
-            }
-            $kb['inline_keyboard'][] = [
-                ['text' => '🗑', 'callback_data' => 'adm_cat_del_' . $id],
-                ['text' => '✏️', 'callback_data' => 'adm_cat_ren_' . $id],
-                ['text' => $remark, 'callback_data' => 'adm_noop'],
-            ];
-        }
-    }
-    $kb['inline_keyboard'][] = [['text' => '➕ افزودن دسته', 'callback_data' => 'adm_cat_add']];
-    $kb['inline_keyboard'][] = [['text' => '🔄 بروزرسانی', 'callback_data' => 'adm_cat_list']];
-    $kb['inline_keyboard'][] = [['text' => '🔙 بازگشت به فروشگاه', 'callback_data' => 'nav_shop']];
-    $text = "📁 <b>مدیریت دسته‌بندی محصولات</b>\nتعداد: <b>{$n}</b>\n\n🗑 = حذف دسته | ✏️ = تغییر نام";
-    return [$text, json_encode($kb, JSON_UNESCAPED_UNICODE)];
-}
-
 function adminAdminsListKeyboard($viewer_id)
 {
     global $pdo, $adminnumber;
@@ -8752,7 +8712,6 @@ function botFeatureGroups()
             ['status_extra_volume', 'status_extra_volume', '1', '➕ خرید حجم اضافه'],
             ['status_deposit', 'status_deposit', '1', '💰 افزایش موجودی'],
             ['status_usertest', 'status_usertest', '1', '🔑 اکانت تست'],
-            ['category', 'statuscategory', '0', '📁 دسته‌بندی محصولات'],
             ['status_tariff_list', 'status_tariff_list', '0', '📋 لیست تعرفه'],
             ['status_search_service', 'status_search_service', '1', '🔍 جستجوی سرویس'],
         ]],
@@ -8861,7 +8820,6 @@ function botFeatureInfo($type)
         'status_extra_volume' => 'امکان خرید حجم اضافه برای سرویس.',
         'status_deposit' => 'امکان افزایش موجودی کیف پول (واریز).',
         'status_usertest' => 'دکمه دریافت اکانت تست در منوی کاربر.',
-        'category' => 'محصولات هنگام خرید بر اساس دسته‌بندی نمایش داده می‌شوند.',
         'status_tariff_list' => 'دکمه لیست تعرفه‌ها در منوی کاربر.',
         'status_search_service' => 'امکان جستجوی سرویس توسط کاربر.',
         'status_support' => 'دکمه پشتیبانی در منوی کاربر.',
@@ -10131,7 +10089,6 @@ function shopProductDetailKeyboardBase($code)
         ],
         [
             ['text' => '✏️ نام', 'callback_data' => 'shop_ep_name_' . $code],
-            ['text' => '📁 دسته', 'callback_data' => 'shop_ep_cat_' . $code],
         ],
         [
             ['text' => ((function_exists('botProductIsHidden') && botProductIsHidden($code)) ? '👁 نمایش به کاربران' : '🙈 مخفی کردن'), 'callback_data' => 'shop_hide_' . $code],
@@ -10157,7 +10114,6 @@ function shopProductDetailText($p)
     $time = htmlspecialchars(strval($p['Service_time'] ?? '-'), ENT_QUOTES, 'UTF-8');
     $loc = htmlspecialchars(strval($p['Location'] ?? '-'), ENT_QUOTES, 'UTF-8');
     $code = htmlspecialchars(strval($p['code_product'] ?? '-'), ENT_QUOTES, 'UTF-8');
-    $cat = strval($p['Category'] ?? $p['category'] ?? '-');
     return "📦 <b>جزئیات محصول</b>\n\n"
         . "🏷 نام: <b>{$name}</b>\n"
         . "💵 قیمت: <b>{$price}</b> تومان\n"

@@ -265,13 +265,7 @@ $textbotlang['users']['buy']['configwg'] = "⚙️ کانفیگ شما";
 
 
 
-$textbotlang['users']['category']['NotFound'] = "📭 <b>دسته‌بندی‌ای برای نمایش وجود ندارد</b>
-
-لطفاً بعداً دوباره بررسی کنید.";
-$textbotlang['users']['category']['selectCategory'] = "📂 <b>انتخاب دسته‌بندی</b>
-
-یکی از دسته‌بندی‌های زیر را انتخاب کنید:";
-$textbotlang['users']['category']['error'] = "⚠️ <b>خرید کامل نشد</b>
+$textbotlang['users']['buy']['selectionError'] = "⚠️ <b>خرید کامل نشد</b>
 
 از منوی اصلی دوباره گزینهٔ «خرید اشتراک» را انتخاب کنید.";
 
@@ -1309,7 +1303,6 @@ $textbotlang['Admin']['Product']['AddProductStepOne'] = "✍️ <b>نام اشت
 یک نام کوتاه و روشن انتخاب کنید. سپس قیمت، حجم و مدت اشتراک را در مراحل بعد وارد کنید.";
 $textbotlang['Admin']['Product']['GetLimit'] = "حجم اشتراک را به گیگابایت وارد کنید.
 برای حجم نامحدود، عدد ۰ را بفرستید.";
-$textbotlang['Admin']['Product']['Getcategory'] = "دسته‌بندی محصول را انتخاب کنید";
 $textbotlang['Admin']['Product']['Invalidvolume'] = "❌ <b>حجم نامعتبر است</b>";
 $textbotlang['Admin']['Product']['GettIime'] = "مدت اشتراک را به روز وارد کنید.
 برای مدت نامحدود، عدد ۰ را بفرستید.";
@@ -1321,15 +1314,11 @@ $textbotlang['Admin']['Product']['InvalidPrice'] = "❌ <b>قیمت نامعتب
 $textbotlang['Admin']['Product']['SaveProduct'] = "✅ <b>محصول با موفقیت ذخیره شد 🥳🎉</b>";
 $textbotlang['Admin']['Product']['TimeUpdated'] = "✅ <b>زمان محصول به‌روزرسانی شد</b>";
 $textbotlang['Admin']['Product']['NewTime'] = "زمان جدید را ارسال کنید";
-$textbotlang['Admin']['Product']['invalidcategory'] = "❌ <b>دسته‌بندی نامعتبر</b>";
 $textbotlang['Admin']['Product']['titlebtnremove'] = "❌ حذف محصول";
 $textbotlang['Admin']['Product']['titlebtnedit'] = "✏️ ویرایش محصول";
 $textbotlang['Admin']['Product']['editprice'] = "قیمت";
 $textbotlang['Admin']['Product']['sendnewprice'] = "قیمت جدید را ارسال کنید";
 $textbotlang['Admin']['Product']['updatedprice'] = "✅ <b>قیمت محصول به‌روزرسانی شد</b>";
-$textbotlang['Admin']['Product']['editcategory'] = "دسته‌بندی";
-$textbotlang['Admin']['Product']['sendnewcategory'] = "✍️ <b>دسته‌بندی جدید را ارسال کنید</b>";
-$textbotlang['Admin']['Product']['updatedcategory'] = "✅ <b>دسته‌بندی محصول به‌روزرسانی شد</b>";
 $textbotlang['Admin']['Product']['editname'] = "نام محصول";
 $textbotlang['Admin']['Product']['sendnewname'] = "نام جدید را ارسال کنید";
 $textbotlang['Admin']['Product']['updatedname'] = "✅ <b>نام محصول به‌روزرسانی شد</b>";
@@ -1549,14 +1538,6 @@ $textbotlang['Admin']['Automatic_confirmation']['finance_line'] = "🤖 تأیی
 
 
 
-$textbotlang['Admin']['category']['status'] = "🕹 دسته‌بندی";
-$textbotlang['Admin']['category']['add'] = "🛒 اضافه کردن دسته‌بندی";
-$textbotlang['Admin']['category']['remove'] = "❌ حذف دسته‌بندی";
-$textbotlang['Admin']['category']['getname'] = "📌 جهت اضافه کردن دسته‌بندی نام دسته‌بندی را ارسال کنید.";
-$textbotlang['Admin']['category']['addedcategry'] = "✅ دسته‌بندی با موفقیت اضافه شد.";
-$textbotlang['Admin']['category']['getcatgory'] = "📌 دسته‌بندی خود را جهت حذف انتخاب کنید";
-$textbotlang['Admin']['category']['removedcategory'] = "✅ دسته‌بندی با موفقیت حذف شد.";
-$textbotlang['Admin']['category']['added'] = "📌 دسته‌بندی خود را جهت حذف انتخاب کنید";
 
 
 

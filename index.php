@@ -2,7 +2,7 @@
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.216";
+$version = "2.6.217";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -844,26 +844,17 @@ if ($text == "/new") {
     if ($locationproduct == 1) {
         $panel = select("marzban_panel", "*", "status", "activepanel", "select");
         update("user", "Processing_value", $panel['name_panel'], "id", $from_id, "select");
-        if ($setting['statuscategory'] == "0") {
-            $nullproduct = select("product", "*", null, null, "count");
-            if ($nullproduct == 0) {
-                sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], null, 'HTML');
-                return;
-            }
-            $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
-            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
-            if ($datain == "buy" && !empty($message_id)) {
-                Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
-            } else {
-                sendmessage($from_id, $textproduct, $kbprod, 'HTML');
-            }
+        $nullproduct = select("product", "*", null, null, "count");
+        if ($nullproduct == 0) {
+            sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], null, 'HTML');
+            return;
+        }
+        $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
+        $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], $from_id);
+        if ($datain == "buy" && !empty($message_id)) {
+            Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
         } else {
-            $emptycategory = select("category", "*", null, null, "count");
-            if ($emptycategory == 0) {
-                sendmessage($from_id, $textbotlang['users']['category']['NotFound'], null, 'HTML');
-                return;
-            }
-            sendmessage($from_id, $textbotlang['users']['category']['selectCategory'], KeyboardCategorybuy("backuser", $panel['name_panel']), 'HTML');
+            sendmessage($from_id, $textproduct, $kbprod, 'HTML');
         }
     } else {
         sendmessage($from_id, $textbotlang['users']['Service']['Location'], $list_marzban_panel_user, 'HTML');
@@ -3449,31 +3440,18 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     if ($locationproduct == 1) {
         $panel = select("marzban_panel", "*", "status", "activepanel", "select");
         update("user", "Processing_value", $panel['name_panel'], "id", $from_id, "select");
-        if ($setting['statuscategory'] == "0") {
             $nullproduct = select("product", "*", null, null, "count");
             if ($nullproduct == 0) {
                 sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
                 return;
             }
             $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panel['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
-            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], null, $from_id);
+            $kbprod = KeyboardProduct($panel['name_panel'], "backuser", $panel['MethodUsername'], $from_id);
             if ($datain == "buy" && !empty($message_id)) {
                 Editmessagetext($from_id, $message_id, $textproduct, $kbprod);
             } else {
                 sendmessage($from_id, $textproduct, $kbprod, 'HTML');
             }
-        } else {
-            $emptycategory = select("category", "*", null, null, "count");
-            if ($emptycategory == 0) {
-                sendmessage($from_id, $textbotlang['users']['category']['NotFound'], $keyboard, 'HTML');
-                return;
-            }
-            if ($datain == "buy") {
-                Editmessagetext($from_id, $message_id, $textbotlang['users']['category']['selectCategory'], KeyboardCategorybuy("backuser", $panel['name_panel']));
-            } else {
-                sendmessage($from_id, $textbotlang['users']['category']['selectCategory'], KeyboardCategorybuy("backuser", $panel['name_panel']), 'HTML');
-            }
-        }
     } else {
         if ($datain == "buy") {
             Editmessagetext($from_id, $message_id, $textbotlang['users']['Service']['Location'], $list_marzban_panel_user);
@@ -3481,62 +3459,33 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
             sendmessage($from_id, $textbotlang['users']['Service']['Location'], $list_marzban_panel_user, 'HTML');
         }
     }
-} elseif (preg_match('/^categorylist_(.*)/', $datain, $dataget)) {
-    $categoryid = $dataget[1];
-    $product = [];
-    $nullproduct = select("product", "*", null, null, "count");
-    if ($nullproduct == 0) {
-        sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
-        return;
-    }
-    $location = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
-    if ($location == false) {
-        sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'HTML');
-        return;
-    }
-    Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $location['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($location['name_panel'], "buy", $location['MethodUsername'], $categoryid, $from_id));
-    update("user", "Processing_value", $location['name_panel'], "id", $from_id);
 } elseif (preg_match('/^location_(.*)/', $datain, $dataget)) {
     $locationid = $dataget[1];
     $panellist = select("marzban_panel", "*", "id", $locationid, "select");
+    if (!$panellist || $panellist['status'] !== 'activepanel') {
+        sendmessage($from_id, $textbotlang['users']['buy']['unavailable_panel'] ?? 'این پنل در دسترس نیست.', $keyboard, 'HTML');
+        return;
+    }
     $location = $panellist['name_panel'];
     update("user", "Processing_value", $location, "id", $from_id);
-    if ($setting['statuscategory'] == "0") {
         $nullproduct = select("product", "*", null, null, "count");
         if ($nullproduct == 0) {
             sendmessage($from_id, $textbotlang['Admin']['Product']['nullpProduct'], $keyboard, 'HTML');
             return;
         }
-        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], null, $from_id));
-    } else {
-        $emptycategory = select("category", "*", null, null, "count");
-        if ($emptycategory == 0) {
-            sendmessage($from_id, $textbotlang['users']['category']['NotFound'], $keyboard, 'HTML');
-            return;
-        }
-        Editmessagetext($from_id, $message_id, $textbotlang['users']['category']['selectCategory'], KeyboardCategorybuy("buy", $panellist['name_panel']));
-    }
+        Editmessagetext($from_id, $message_id, (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : '')), KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], $from_id));
 
-} elseif ($datain === 'back_to_product') {
+} elseif ($datain === 'back_to_product' || preg_match('/^categorylist_\d+$/D', $datain)) {
     // v2.6.202: بازگشت از صفحه یوزرنیم به صفحه انتخاب محصول (مسیر خرید واقعی)
     $panellist = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
-    if ($panellist == false) {
-        sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'html');
+    if (!$panellist || $panellist['status'] !== 'activepanel') {
+        sendmessage($from_id, $textbotlang['users']['buy']['selectionError'], $keyboard, 'html');
         step("home", $from_id);
         return;
     }
-    // v2.6.203: دستهبندی را مستقیم از محصول قبلاً انتخابشده (Processing_value_one) میخوانیم؛ ستون جداگانهای در دیتابیس لازم نیست
-    $__back_catid = null;
-    $__prev_code = strval($user['Processing_value_one'] ?? '');
-    if ($__prev_code !== '' && $__prev_code !== '0') {
-        $__prev_product = select("product", "*", "code_product", $__prev_code, "select");
-        if (is_array($__prev_product) && !empty($__prev_product['category'])) {
-            $__back_catid = $__prev_product['category'];
-        }
-    }
     update("user", "Processing_value_one", "0", "id", $from_id);
     $textproduct = (sprintf($textbotlang['users']['buy']['selectService'], $panellist['name_panel']) . (function_exists('botProductLegend') ? botProductLegend() : '') . (function_exists('botLoyaltyBuyLine') ? botLoyaltyBuyLine($from_id) : ''));
-    Editmessagetext($from_id, $message_id, $textproduct, KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], $__back_catid, $from_id));
+    Editmessagetext($from_id, $message_id, $textproduct, KeyboardProduct($panellist['name_panel'], "buy", $panellist['MethodUsername'], $from_id));
     step('home', $from_id);
 } elseif (preg_match('/^prodcutservices_(.*)/', $datain, $dataget)) {
     $prodcut = $dataget[1];
@@ -3563,7 +3512,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
     }
     $panellist = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
     if ($panellist == false) {
-        sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'html');
+        sendmessage($from_id, $textbotlang['users']['buy']['selectionError'], $keyboard, 'html');
         step("home", $from_id);
         return;
     }
@@ -3605,7 +3554,7 @@ if ($text == $datatextbot['text_sell'] || $datain == "buy" || $text == "/buy") {
         $loc = $prodcut ?? ($user['Processing_value_one'] ?? null);
     }
     if ($loc == null) {
-        sendmessage($from_id, $textbotlang['users']['category']['error'], $keyboard, 'html');
+        sendmessage($from_id, $textbotlang['users']['buy']['selectionError'], $keyboard, 'html');
         step("home", $from_id);
         return;
     }

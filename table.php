@@ -133,8 +133,7 @@ try {
         namecustome varchar(100)  NULL,
         status_verify varchar(50)  NULL,
         removedayc varchar(100)  NULL,
-        copy_cart varchar(20)  NULL,
-        statuscategory varchar(100)  NULL)
+        copy_cart varchar(20) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
             echo "table setting".($pdo->errorInfo()[2] ?? 'schema error');
@@ -144,13 +143,12 @@ try {
         $active_phone_text = "0";
         $active_phone_iran_text = "0";
         $active_help = "0";
-$pdo->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_usertest_all,time_usertest,val_usertest,help_Status,iran_number,NotUser,namecustome,removedayc,status_verify,statuscategory,copy_cart) VALUES ('$active_bot_text','$active_roll_text','$active_phone_text','1','1','100','$active_help','$active_phone_iran_text','0','0','1','0','1','0')");
+$pdo->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_usertest_all,time_usertest,val_usertest,help_Status,iran_number,NotUser,namecustome,removedayc,status_verify,copy_cart) VALUES ('$active_bot_text','$active_roll_text','$active_phone_text','1','1','100','$active_help','$active_phone_iran_text','0','0','1','0','0')");
     } else {
         addFieldToTable($tableName, 'copy_cart', '0',"VARCHAR(20)");
         addFieldToTable($tableName, 'status_verify', '0',"VARCHAR(50)");
         // v2.6.171: روشن/خاموش قابلیت «تأیید معرف قبلی» (پیشفرض خاموش)
         addFieldToTable($tableName, 'require_prev_user', '0',"VARCHAR(5)");
-        addFieldToTable($tableName, 'statuscategory', '1',"VARCHAR(50)");
         addFieldToTable($tableName, 'force_channel', '1',"VARCHAR(20)");
         addFieldToTable($tableName, 'show_balance', '0',"VARCHAR(20)");
         addFieldToTable($tableName, 'status_usertest', '1',"VARCHAR(20)");
@@ -339,8 +337,7 @@ try {
         price_product varchar(2000) NULL,
         Volume_constraint varchar(2000) NULL,
         Location varchar(1000) NULL,
-        Service_time varchar(200) NULL,
-        Category varchar(600) NULL)
+        Service_time varchar(200) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
             echo "table product".($pdo->errorInfo()[2] ?? 'schema error');
@@ -350,10 +347,6 @@ try {
         $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'Location'");
         if ($Check_filde->rowCount() != 1) {
            $result = $pdo->query("ALTER TABLE product ADD Location VARCHAR(1000)");
-        } 
-        $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'Category'");
-        if ($Check_filde->rowCount() != 1) {
-           $result = $pdo->query("ALTER TABLE product ADD Category VARCHAR(600)");
         } 
         $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'code_product'");
         if ($Check_filde->rowCount() != 1) {
@@ -644,22 +637,4 @@ try {
 }
 $pdo->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
 
-//----------------------- [ Category ] --------------------- //
-try {
-    $result = $pdo->query("SHOW TABLES LIKE 'category'");
-    $table_exists = ($result->rowCount() > 0);
-
-    if (!$table_exists) {
-        $result = $pdo->query("CREATE TABLE category (
-        id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        remark varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NOT NULL)
-        ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
-        if (!$result) {
-            echo "table category".($pdo->errorInfo()[2] ?? 'schema error');
-        }
-    }
-} catch (Exception $e) {
-    file_put_contents('error_log',$e->getMessage());
-}
-$pdo->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
 if (function_exists('ensurePanelAdminSchema')) { ensurePanelAdminSchema(); }

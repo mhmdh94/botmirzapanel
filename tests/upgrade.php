@@ -34,14 +34,39 @@ foreach (['user' => ['prev_user_check', 'prev_user_verified_by', 'prev_user_exem
     $columns = $pdo->query("SHOW COLUMNS FROM `$table`")->fetchAll(PDO::FETCH_COLUMN);
     if (array_diff($required, $columns)) throw new RuntimeException("Fresh install missing columns in $table");
 }
+if ($pdo->query("SHOW TABLES LIKE 'category'")->fetchColumn()) throw new RuntimeException('Unexpected category table on fresh install');
+if ($pdo->query("SHOW COLUMNS FROM product LIKE 'Category'")->fetchColumn()) throw new RuntimeException('Unexpected category column');
+$pdo->exec("ALTER TABLE product ADD Category VARCHAR(600)");
+$pdo->exec("CREATE TABLE category (id INT PRIMARY KEY,remark VARCHAR(64))");
+$pdo->exec("INSERT INTO category VALUES (1,'legacy')");
 require 'table.php';
 ob_end_clean();
+if ($pdo->query("SELECT remark FROM category WHERE id=1")->fetchColumn() !== 'legacy') throw new RuntimeException('Legacy category lost');
 $pdo->exec('ALTER TABLE user DROP COLUMN prev_user_check');
 $pdo->exec('ALTER TABLE setting DROP COLUMN require_prev_user');
 $pdo->exec("INSERT INTO invoice(id_invoice,id_user,username,Status,price_product) VALUES ('legacy','2002','old','unpaid','45000')");
 botMigrate($pdo);
 $pdo->query('SELECT prev_user_check FROM user');
 $pdo->query('SELECT require_prev_user FROM setting');
+function botTableExists($table) {
+    global $pdo;
+    return (bool)botQuery($pdo, 'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?',$table)->fetchColumn();
+}
+$from_id = 2002;
+require "$root/keyboard.php";
+botEnsureProductHiddenColumn();
+$pdo->exec("INSERT INTO product(code_product,name_product,Location,Category,is_hidden)
+    VALUES ('legacy-cat','Legacy catalog item','demo','1',0),
+           ('global-cat','Global catalog item','/all',NULL,0),
+           ('hidden-cat','Hidden catalog item','demo','1',1),
+           ('other-cat','Other panel item','other','1',0)");
+$catalog = KeyboardProduct('demo','buy',$textbotlang['users']['customusername']);
+foreach (['legacy-cat','global-cat'] as $code) {
+    if (!str_contains($catalog,'prodcutservices_'.$code)) throw new RuntimeException("Catalog missing $code");
+}
+foreach (['hidden-cat','other-cat','categorylist_'] as $code) {
+    if (str_contains($catalog,$code)) throw new RuntimeException("Unexpected catalog entry $code");
+}
 if (!botFindInvoice($pdo,'2002','old','legacy')) throw new Exception('Lost legacy invoice');
 if (is_file('error_log')) throw new Exception(file_get_contents('error_log'));
 $indexes = $pdo->query('SHOW INDEX FROM invoice')->fetchAll();

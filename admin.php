@@ -5,6 +5,18 @@ $textadmin = ["panel", "/panel", $textbotlang['Admin']['commendadminmanagment'],
 if (!in_array((string)$from_id, array_map('strval',(array)$admin_ids), true)) return;
 if (!botAdminAccess($from_id,$datain ?? '',$user['step'] ?? 'home')) return;
 
+if (($user['step'] ?? '') === 'get_category') {
+    step('get_time', $from_id);
+    sendmessage($from_id, $textbotlang['Admin']['Product']['GetLimit'], $backadmin, 'HTML');
+    return;
+}
+if (in_array($user['step'] ?? '', ['getremarkcategory', 'removecategory', 'change_category', 'shop_change_cat', 'adm_cat_ren'], true)
+    || preg_match('/^(navshop_cat$|adm_cat_|shop_ep_cat_)/', (string)$datain)) {
+    step('home', $from_id);
+    sendmessage($from_id, shopProductListTitle(), shopProductListKeyboard(), 'HTML');
+    return;
+}
+
 # ----- منوهای اینلاین بخش‌ها: کیبورد پایین عوض نشود -----
 # keyboard.php قبل از functions.php لود می‌شود؛ اینجا بعد از لود توابع دوباره می‌سازیم
 if (function_exists('buildAdminShopInlineKeyboard')) {
@@ -47,16 +59,6 @@ if (isset($datain) && is_string($datain) && (preg_match('/^(navshop_|navuser_|na
             function_exists('shopProductListTitle') ? shopProductListTitle() : '🏬 مدیریت محصولات',
             function_exists('shopProductListKeyboard') ? shopProductListKeyboard() : null
         );
-        return;
-    }
-    if ($datain === 'navshop_cat') {
-        if (function_exists('adminCategoriesListKeyboard')) {
-            list($__tx, $__kb) = adminCategoriesListKeyboard();
-            $__nav_show($__tx, $__kb);
-        } else {
-            sendmessage($from_id, $textbotlang['Admin']['category']['getname'] ?? 'نام دسته را بفرستید', $backadmin, 'HTML');
-            step('getremarkcategory', $from_id);
-        }
         return;
     }
     if ($datain === 'navshop_vol') {
@@ -1262,31 +1264,27 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['add_panel']) {
     $valueteststatus = "ontestshowpanel";
     $stauts = "activepanel";
     $on_hold = "offonhold";
-    $stmt = $pdo->prepare("INSERT INTO marzban_panel (name_panel,url_panel,username_panel,password_panel,type,inboundid,sublink,configManual,MethodUsername,statusTest,status,onholdstatus) VALUES (?, ?, ?, ?, ?,?,?,?,?,?,?,?)");
-    $stmt->execute([$userdata['name'], $userdata['url_panel'], $userdata['username_panel'], botProtectSecret($text,200), $userdata['type'], $inboundid, $sublink, $config, $textbotlang['users']['customidAndRandom'], $valueteststatus, $stauts, $on_hold]);
-    sendmessage($from_id, $textbotlang['Admin']['managepanel']['addedpanel'], $keyboardadmin, 'HTML');
-    // نسخه 2.3.8: صفحه شیشه‌ای پنل جدید + تست اتصال خودکار
-    try {
-        $__np_row = select("marzban_panel", "*", "name_panel", $userdata['name'], "select");
-        if (is_array($__np_row) && function_exists('adminPanelDetailKeyboard')) {
-            update("user", "Processing_value", $__np_row['name_panel'], "id", $from_id);
-            $__np_test = function_exists('botPanelAutoTest') ? botPanelAutoTest($__np_row) : '';
-            list($__np_tx, $__np_kb) = adminPanelDetailKeyboard($__np_row, '✅ پنل اضافه شد.' . $__np_test);
-            sendmessage($from_id, $__np_tx, $__np_kb, 'HTML');
-        }
-    } catch (Throwable $e) {
-        error_log('add panel page: ' . $e->getMessage());
-    }
-    if ($userdata['type'] == "pasarguard") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['notemarzban'] ?? "📌 پس از افزودن پاسارگارد، از مدیریت پنل «تست اتصال» و «گروه‌ها» را چک کنید.", null, 'HTML');
-    } elseif ($userdata['type'] == "marzban") {
-        sendmessage($from_id, $textbotlang['Admin']['managepanel']['notemarzban_inbound'] ?? "📌 پس از افزودن مرزبان، از مدیریت پنل «تنظیم پروتکل و اینباند» را حتماً انجام دهید.", null, 'HTML');
-    }
-    if (function_exists('adminPanelsListKeyboard')) {
-        list($__tx, $__kb) = adminPanelsListKeyboard();
-        sendmessage($from_id, $__tx, $__kb, 'HTML');
-    }
+    $stmt = $pdo->prepare("INSERT INTO marzban_panel (name_panel,url_panel,username_panel,password_panel,type,inboundid,sublink,configManual,MethodUsername,statusTest,status,onholdstatus) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->execute([$userdata['name'], $userdata['url_panel'], $userdata['username_panel'], botProtectSecret($text,200), $userdata['type'], $inboundid, $sublink, $config, $textbotlang['users']['customusername'], $valueteststatus, $stauts, $on_hold]);
     step('home', $from_id);
+    $panel = select("marzban_panel", "*", "name_panel", $userdata['name'], "select");
+    $notice = '✅ پنل اضافه شد.';
+    try {
+        if (!is_array($panel)) {
+            throw new RuntimeException('New panel could not be reloaded');
+        }
+        update('user', 'Processing_value', $panel['name_panel'], 'id', $from_id);
+        $notice .= "\n\n" . adminPanelTestConnectionText($panel);
+        $notice .= "\n" . ($userdata['type'] === 'pasarguard'
+            ? '📌 گروه‌های پنل را بررسی کنید.'
+            : '📌 پروتکل و اینباند پنل را تنظیم کنید.');
+        [$panelText, $panelKeyboard] = adminPanelDetailKeyboard($panel, $notice);
+    } catch (Throwable $e) {
+        error_log('add panel page: ' . botRedact($e->getMessage()));
+        [$panelText, $panelKeyboard] = [$notice, $keyboardadmin];
+    }
+    sendmessage($from_id, $panelText, $panelKeyboard, 'HTML');
+    return;
 }
 if ($text == $textbotlang['Admin']['keyboardadmin']['send_message'] || $datain === 'nav_cast') {
     $__tx = function_exists('buildAdminBroadcastText') ? buildAdminBroadcastText() : '📨 ارسال پیام همگانی';
@@ -2116,14 +2114,13 @@ if (in_array($from_id, $admin_ids) && preg_match('/^shop_(hide|copy)_([A-Za-z0-9
         return;
     }
     try {
-        $pdo->prepare("INSERT INTO product (code_product, name_product, price_product, Volume_constraint, Location, Service_time, Category, is_hidden) VALUES (?, ?, ?, ?, ?, ?, ?, 1)")->execute([
+        $pdo->prepare("INSERT INTO product (code_product, name_product, price_product, Volume_constraint, Location, Service_time, is_hidden) VALUES (?, ?, ?, ?, ?, ?, 1)")->execute([
             $new_code,
             strval($p['name_product'] ?? '') . ' (کپی)',
             $p['price_product'] ?? null,
             $p['Volume_constraint'] ?? null,
             $p['Location'] ?? null,
             $p['Service_time'] ?? null,
-            $p['Category'] ?? ($p['category'] ?? null),
         ]);
     } catch (Throwable $e) {
         error_log('shop copy: ' . $e->getMessage());
@@ -2138,7 +2135,7 @@ if (in_array($from_id, $admin_ids) && preg_match('/^shop_(hide|copy)_([A-Za-z0-9
     return;
 }
 
-if (in_array($from_id, $admin_ids) && preg_match('/^shop_ep_(price|vol|time|name|cat|del)_(.+)$/', strval($datain), $m_se)) {
+if (in_array($from_id, $admin_ids) && preg_match('/^shop_ep_(price|vol|time|name|del)_(.+)$/', strval($datain), $m_se)) {
     $action = $m_se[1];
     $code = $m_se[2];
     $p = shopGetProductByCode($code);
@@ -2173,17 +2170,12 @@ if (in_array($from_id, $admin_ids) && preg_match('/^shop_ep_(price|vol|time|name
         'vol' => ['step' => 'shop_change_vol', 'msg' => $textbotlang['Admin']['Product']['sendnewvolume'] ?? 'حجم جدید را به گیگ بفرستید:'],
         'time' => ['step' => 'shop_change_time', 'msg' => $textbotlang['Admin']['Product']['NewTime'] ?? 'زمان جدید را به روز بفرستید:'],
         'name' => ['step' => 'shop_change_name', 'msg' => $textbotlang['Admin']['Product']['sendnewname'] ?? 'نام جدید محصول را بفرستید:'],
-        'cat' => ['step' => 'shop_change_cat', 'msg' => $textbotlang['Admin']['Product']['Getcategory'] ?? 'دسته را انتخاب کنید:'],
     ];
     if (!isset($map[$action])) {
         return;
     }
     step($map[$action]['step'], $from_id);
-    if ($action === 'cat') {
-        sendmessage($from_id, $map[$action]['msg'], function_exists('KeyboardCategory') ? KeyboardCategory() : $backadmin, 'HTML');
-    } else {
-        sendmessage($from_id, $map[$action]['msg'], $backadmin, 'HTML');
-    }
+    sendmessage($from_id, $map[$action]['msg'], $backadmin, 'HTML');
     return;
 }
 
@@ -2191,7 +2183,7 @@ if (in_array($from_id, $admin_ids) && preg_match('/^shop_ep_(price|vol|time|name
 $__shop_step = strval($user['step'] ?? '');
 // نسخه 2.6.87: اگر ادمین وسط ویرایش قیمت/حجم/زمان/نام/دسته محصول، یک دکمه اینلاین دیگر بزند (نه متن بفرستد)،
 // step قبلی را خنثی کن تا پیام متنی بعدی او به اشتباه به عنوان «مقدار جدید محصول» ثبت نشود.
-$__shop_edit_steps = ['shop_change_price', 'shop_change_vol', 'shop_change_time', 'shop_change_name', 'shop_change_cat'];
+$__shop_edit_steps = ['shop_change_price', 'shop_change_vol', 'shop_change_time', 'shop_change_name'];
 if (in_array($from_id, $admin_ids) && in_array($__shop_step, $__shop_edit_steps, true) && !empty($datain)) {
     step('home', $from_id);
     $user['step'] = 'home';
@@ -2278,32 +2270,9 @@ if (in_array($from_id, $admin_ids) && $__shop_step === 'shop_change_name' && !em
     sendmessage($from_id, "✅ نام به‌روزرسانی شد: <b>" . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . "</b>\n\n🏬 <b>مدیریت محصولات</b>", shopProductListKeyboard(), 'HTML');
     return;
 }
-if (in_array($from_id, $admin_ids) && $__shop_step === 'shop_change_cat' && !empty($text) && empty($datain)) {
-    if ($text === ($textbotlang['Admin']['Back-Adminment'] ?? '')) { step('home', $from_id); return; }
-    $category = select("category", "*", "remark", $text, "select");
-    if ($category == false) {
-        sendmessage($from_id, $textbotlang['Admin']['Product']['invalidcategory'] ?? 'دسته نامعتبر', $backadmin, 'HTML');
-        return;
-    }
-    $code = strval($user['Processing_value_tow'] ?? '');
-    $name = strval($user['Processing_value'] ?? '');
-    $loc = strval($user['Processing_value_one'] ?? '');
-    $cid = $category['id'];
-    global $pdo;
-    if ($code !== '') {
-        $pdo->prepare("UPDATE product SET Category = ? WHERE code_product = ?")->execute([$cid, $code]);
-    } else {
-        $pdo->prepare("UPDATE product SET Category = ? WHERE name_product = ? AND Location = ?")->execute([$cid, $name, $loc]);
-    }
-    step('home', $from_id);
-    sendmessage($from_id, "✅ دسته به‌روزرسانی شد.
-
-" . shopProductListTitle(), shopProductListKeyboard(), 'HTML');
-    return;
-}
 
 # بعد از ذخیره محصول جدید → لیست اینلاین
- elseif ($text == $textbotlang['Admin']['Product']['addproduct']) {
+if ($text == $textbotlang['Admin']['Product']['addproduct']) {
     $locationproduct = select("marzban_panel", "*", null, null, "count");
     if ($locationproduct == 0) {
         sendmessage($from_id, $textbotlang['Admin']['managepanel']['nullpaneladmin'], null, 'HTML');
@@ -2323,15 +2292,6 @@ if (in_array($from_id, $admin_ids) && $__shop_step === 'shop_change_cat' && !emp
     step('get_location', $from_id);
 } elseif ($user['step'] == "get_location") {
     update("product", "Location", $text, "code_product", $user['Processing_value']);
-    sendmessage($from_id, $textbotlang['Admin']['Product']['Getcategory'], KeyboardCategory(), 'HTML');
-    step('get_category', $from_id);
-} elseif ($user['step'] == "get_category") {
-    $category = select("category", "*", "remark", $text, "select");
-    if ($category == false) {
-        sendmessage($from_id, $textbotlang['Admin']['Product']['invalidcategory'], $backadmin, 'HTML');
-        return;
-    }
-    update("product", "category", $category['id'], "code_product", $user['Processing_value']);
     sendmessage($from_id, $textbotlang['Admin']['Product']['GetLimit'], $backadmin, 'HTML');
     step('get_time', $from_id);
 } elseif ($user['step'] == "get_time") {
@@ -2863,21 +2823,6 @@ if ($text == $textbotlang['Admin']['Product']['editprice']) {
     step('home', $from_id);
 }
 #-------------------------#
-if ($text == $textbotlang['Admin']['Product']['editcategory']) {
-    sendmessage($from_id, $textbotlang['Admin']['Product']['sendnewcategory'], KeyboardCategory(), 'HTML');
-    step('change_category', $from_id);
-} elseif ($user['step'] == "change_category") {
-    $category = select("category", "*", "remark", $text, "select");
-    if ($category == false) {
-        sendmessage($from_id, $textbotlang['Admin']['Product']['invalidcategory'], $backadmin, 'HTML');
-        return;
-    }
-    $location = "/all";
-    $stmtFirst = $pdo->prepare("UPDATE product SET category = ? WHERE name_product = ? AND (Location = ? OR Location = ?)");
-    $stmtFirst->execute([$category['id'], $user['Processing_value'], $user['Processing_value_one'], $location]);
-    sendmessage($from_id, $textbotlang['Admin']['Product']['updatedcategory'], $shopkeyboard, 'HTML');
-    step('home', $from_id);
-}
 #-------------------------#
 if ($text == $textbotlang['Admin']['Product']['editname']) {
     sendmessage($from_id, $textbotlang['Admin']['Product']['sendnewname'], $backadmin, 'HTML');
@@ -4714,13 +4659,6 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
         // v2.6.171: روشن/خاموش قابلیت «تأیید معرف قبلی» — کاملاً مجزا از مشارکت در فروش
         $valuenew = ($value == "1") ? "0" : "1";
         update("setting", "require_prev_user", $valuenew);
-    } elseif ($type == "category") {
-        if ($value == "1") {
-            $valuenew = "0";
-        } else {
-            $valuenew = "1";
-        }
-        update("setting", "statuscategory", $valuenew);
     } elseif ($type == "copycart") {
         if ($value == "1") {
             $valuenew = "0";
@@ -4855,40 +4793,6 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     $__pu_id2 = htmlspecialchars(strval($iduser), ENT_QUOTES, 'UTF-8');
     sendmessage($from_id, "🚫 تایید معرف قبلی برای این کاربر لغو شد.\n🆔 کاربر: <code>{$__pu_id2}</code>", $keyboardadmin, 'HTML');
     step('home', $from_id);
-} elseif ($text == '📁 مدیریت دسته‌بندی' || $text == $textbotlang['Admin']['category']['add'] || $text == $textbotlang['Admin']['category']['remove']) {
-    if (function_exists('adminCategoriesListKeyboard')) {
-        list($__tx, $__kb) = adminCategoriesListKeyboard();
-        sendmessage($from_id, $__tx, $__kb, 'HTML');
-    } else {
-        sendmessage($from_id, $textbotlang['Admin']['category']['getname'], $backadmin, 'HTML');
-        step("getremarkcategory", $from_id);
-    }
-} elseif ($user['step'] == "getremarkcategory") {
-    $stmt = $pdo->prepare("INSERT INTO category (remark) VALUES (?)");
-    $stmt->bindParam(1, $text);
-    $stmt->execute();
-    if (function_exists('adminCategoriesListKeyboard')) {
-        list($__tx, $__kb) = adminCategoriesListKeyboard();
-        sendmessage($from_id, ($textbotlang['Admin']['category']['addedcategry'] ?? '✅') . "
-
-" . $__tx, $__kb, 'HTML');
-    } else {
-        sendmessage($from_id, $textbotlang['Admin']['category']['addedcategry'], $shopkeyboard, 'HTML');
-    }
-    step("home", $from_id);
-} elseif ($user['step'] == "removecategory") {
-    $stmt = $pdo->prepare("DELETE FROM category WHERE remark = :remark ");
-    $stmt->bindParam(':remark', $text);
-    $stmt->execute();
-    if (function_exists('adminCategoriesListKeyboard')) {
-        list($__tx, $__kb) = adminCategoriesListKeyboard();
-        sendmessage($from_id, ($textbotlang['Admin']['category']['removedcategory'] ?? '✅') . "
-
-" . $__tx, $__kb, 'HTML');
-    } else {
-        sendmessage($from_id, $textbotlang['Admin']['category']['removedcategory'], $shopkeyboard, 'HTML');
-    }
-    step("home", $from_id);
 } elseif ($text == $textbotlang['Admin']['ManageUser']['searchorder']) {
     sendmessage($from_id, $textbotlang['Admin']['ManageUser']['ViewOrder'], $backadmin, 'HTML');
     step("getidfororder", $from_id);
@@ -5691,48 +5595,6 @@ if ($datain == "adm_noop") {
             'show_alert' => true,
         ]);
     }
-} elseif ($datain == "adm_cat_list") {
-    list($tx, $kb) = adminCategoriesListKeyboard();
-    Editmessagetext($from_id, $message_id, $tx, $kb);
-} elseif ($datain == "adm_cat_add") {
-    sendmessage($from_id, $textbotlang['Admin']['category']['getname'] ?? 'نام دسته را بفرستید:', $backadmin, 'HTML');
-    step("getremarkcategory", $from_id);
-} elseif (preg_match('/^adm_cat_(del|delok)_(\d+)$/', strval($datain), $m)) {
-    // نسخه 2.3.8: دسته‌ای که محصول دارد حذف نمی‌شود؛ بقیه با تأیید
-    $__cid = intval($m[2]);
-    $__cat = select("category", "*", "id", $__cid, "select");
-    if (!is_array($__cat)) {
-        telegram('answerCallbackQuery', ['callback_query_id' => $callback_query_id, 'text' => 'دسته یافت نشد', 'show_alert' => true]);
-        list($tx, $kb) = adminCategoriesListKeyboard();
-        Editmessagetext($from_id, $message_id, $tx, $kb);
-        return;
-    }
-    $__np = 0;
-    try {
-        $__st = $pdo->prepare("SELECT COUNT(*) FROM product WHERE Category = ?");
-        $__st->execute([strval($__cid)]);
-        $__np = intval($__st->fetchColumn());
-    } catch (Throwable $e) {
-    }
-    $__cn = htmlspecialchars(strval($__cat['remark'] ?? ''), ENT_QUOTES, 'UTF-8');
-    if ($__np > 0) {
-        list($tx, $kb) = adminCategoriesListKeyboard();
-        Editmessagetext($from_id, $message_id, "❌ دسته «{$__cn}» <b>{$__np}</b> محصول دارد و حذف نشد.\nاگر حذف شود، این محصولات از منوی خرید کاربران ناپدید می‌شوند.\n\nاول از «📦 مدیریت محصولات» دسته این محصولات را عوض کنید (دکمه «📁 دسته»)، بعد دسته را حذف کنید.\n\n" . $tx, $kb);
-        return;
-    }
-    if ($m[1] === 'del') {
-        $__kb_cd = json_encode(['inline_keyboard' => [
-            [['text' => '✅ بله، حذف شود', 'callback_data' => 'adm_cat_delok_' . $__cid]],
-            [['text' => '❌ خیر، بازگشت', 'callback_data' => 'adm_cat_list']],
-        ]], JSON_UNESCAPED_UNICODE);
-        Editmessagetext($from_id, $message_id, "⚠️ دسته «{$__cn}» حذف شود؟\n(این دسته محصولی ندارد.)", $__kb_cd);
-        return;
-    }
-    try {
-        $pdo->prepare("DELETE FROM category WHERE id = ?")->execute([$__cid]);
-    } catch (Throwable $e) {}
-    list($tx, $kb) = adminCategoriesListKeyboard();
-    Editmessagetext($from_id, $message_id, "✅ دسته حذف شد.\n\n" . $tx, $kb);
 } elseif ($datain == "adm_adm_list") {
     if (function_exists('isMainBotAdmin') && !isMainBotAdmin($from_id)) {
         // همه ادمین‌ها می‌توانند لیست را ببینند اما حذف فقط غیر اصلی
@@ -5770,45 +5632,6 @@ if ($datain == "adm_noop") {
 }
 
 
-# نسخه 2.3.0: تغییر نام دسته‌بندی
-if (in_array($from_id, $admin_ids) && isset($datain) && preg_match('/^adm_cat_ren_(\d+)$/', strval($datain), $m_cr)) {
-    $__cat = select("category", "*", "id", intval($m_cr[1]), "select");
-    if (!is_array($__cat)) {
-        telegram('answerCallbackQuery', ['callback_query_id' => $callback_query_id, 'text' => 'دسته یافت نشد', 'show_alert' => true]);
-        return;
-    }
-    update("user", "Processing_value", strval(intval($m_cr[1])), "id", $from_id);
-    sendmessage($from_id, "✏️ نام فعلی: <b>" . htmlspecialchars(strval($__cat['remark'] ?? ''), ENT_QUOTES, 'UTF-8') . "</b>\n\nنام جدید دسته را بفرستید:", $backadmin, 'HTML');
-    step('adm_cat_ren', $from_id);
-    return;
-}
-if (in_array($from_id, $admin_ids) && strval($user['step'] ?? '') === 'adm_cat_ren' && empty($datain)) {
-    if (isset($text) && is_string($text) && $text === ($textbotlang['Admin']['Back-Adminment'] ?? '___')) {
-        step('home', $from_id);
-        return;
-    }
-    $__new_cn = (isset($text) && is_string($text)) ? trim($text) : '';
-    if ($__new_cn === '' || mb_strlen($__new_cn) > 100) {
-        sendmessage($from_id, "❌ یک نام بین ۱ تا ۱۰۰ کاراکتر بفرستید:", $backadmin, 'HTML');
-        return;
-    }
-    $__cid = intval($user['Processing_value'] ?? 0);
-    $__dup = select("category", "*", "remark", $__new_cn, "select");
-    if (is_array($__dup) && intval($__dup['id'] ?? 0) !== $__cid) {
-        sendmessage($from_id, "❌ دسته‌ای با همین نام وجود دارد. نام دیگری بفرستید:", $backadmin, 'HTML');
-        return;
-    }
-    if ($__cid <= 0 || !is_array(select("category", "*", "id", $__cid, "select"))) {
-        step('home', $from_id);
-        sendmessage($from_id, "❌ دسته پیدا نشد. دوباره از لیست دسته‌ها شروع کنید.", $backadmin, 'HTML');
-        return;
-    }
-    update("category", "remark", $__new_cn, "id", $__cid);
-    step('home', $from_id);
-    list($tx, $kb) = adminCategoriesListKeyboard();
-    sendmessage($from_id, "✅ نام دسته عوض شد.\n\n" . $tx, $kb, 'HTML');
-    return;
-}
 
 # نسخه 2.2.9: روشن/خاموش اکانت تست و سهمیه یک کاربر — از صفحه فروشگاه
 if (in_array($from_id, $admin_ids) && isset($datain) && $datain === 'adm_ut_toggle') {

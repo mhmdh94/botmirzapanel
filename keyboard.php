@@ -429,7 +429,7 @@ $payment = json_encode(['inline_keyboard' => $__payment_rows]);
 $change_product = json_encode([
     'keyboard' => [
         [['text' => $textbotlang['Admin']['Product']['editprice']], ['text' => $textbotlang['Admin']['Product']['editvolume']], ['text' => $textbotlang['Admin']['Product']['edittime']]],
-        [['text' => $textbotlang['Admin']['Product']['editname']], ['text' => $textbotlang['Admin']['Product']['editcategory']]],
+        [['text' => $textbotlang['Admin']['Product']['editname']]],
         [['text' => $textbotlang['Admin']['Back-Adminment']]]
     ],
     'resize_keyboard' => true
@@ -523,56 +523,13 @@ $helpedit = json_encode([
     ],
     'resize_keyboard' => true
 ]);
-function KeyboardCategory()
-{
-    global $pdo, $textbotlang;
-    $stmt = $pdo->prepare("SELECT * FROM category");
-    $stmt->execute();
-    $list_category = [
-        'keyboard' => [],
-        'resize_keyboard' => true,
-    ];
-    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $list_category['keyboard'][] = [['text' => $row['remark']]];
-    }
-    $list_category['keyboard'][] = [
-        ['text' => $textbotlang['Admin']['Back-Adminment']],
-    ];
-    return json_encode($list_category);
-}
-function KeyboardCategorybuy($callback_data, $location)
-{
-    global $pdo, $textbotlang;
-    $stmt = $pdo->prepare("SELECT * FROM category");
-    $stmt->execute();
-    $list_category = ['inline_keyboard' => [],];
-    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $stmts = $pdo->prepare("SELECT * FROM product WHERE (Location = :location OR Location = '/all') AND category = :category" . (function_exists('botProductVisibleSql') ? botProductVisibleSql() : ''));
-        $stmts->bindParam(':location', $location, PDO::PARAM_STR);
-        $stmts->bindParam(':category', $row['id'], PDO::PARAM_STR);
-        $stmts->execute();
-        if ($stmts->rowCount() == 0)
-            continue;
-        $list_category['inline_keyboard'][] = [['text' => $row['remark'], 'callback_data' => "categorylist_" . $row['id']]];
-    }
-    $list_category['inline_keyboard'][] = [
-        ['text' => $textbotlang['users']['backmenu'], "callback_data" => $callback_data],
-    ];
-    return json_encode($list_category);
-}
-function KeyboardProduct($location, $backdata, $MethodUsername, $categoryid = null, $uid_for_discount = 0)
+function KeyboardProduct($location, $backdata, $MethodUsername, $uid_for_discount = 0)
 {
     global $pdo, $textbotlang;
     $query = "SELECT * FROM product WHERE (Location = :location OR Location = '/all') " . (function_exists('botProductVisibleSql') ? botProductVisibleSql() : '');
-    if ($categoryid !== null && $categoryid !== '') {
-        $query .= " AND category = :category ";
-    }
     $query .= " ORDER BY CAST(Volume_constraint AS UNSIGNED) ASC, CAST(price_product AS UNSIGNED) ASC, id ASC ";
     $stmt = $pdo->prepare($query);
     $stmt->bindParam(':location', $location, PDO::PARAM_STR);
-    if ($categoryid !== null && $categoryid !== '') {
-        $stmt->bindValue(':category', $categoryid, PDO::PARAM_STR);
-    }
     $stmt->execute();
     $product = ['inline_keyboard' => []];
     // ردیف عنوان (مثل اسکرین دو‌ستونه: محصول | قیمت)
