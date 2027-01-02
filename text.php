@@ -637,6 +637,7 @@ $textbotlang['users']['invalidusername'] = "❌ نام کاربری معتبر �
 
 ✍️ دوباره بفرستید یا 🎲 «خودکار انتخاب کن» را بزنید:";
 $textbotlang['users']['VerifyUser'] = "⚠️ حساب شما هنوز احراز هویت نشده است. برای راهنمایی، به پشتیبانی پیام دهید.";
+$textbotlang['users']['VerifyApproved'] = "✅ احراز هویت حساب شما تأیید شد.\nبرای ادامه /start را بزنید.";
 $textbotlang['users']['updatingbot'] = "❌ ربات در حال به‌روزرسانی است. لطفاً کمی بعد دوباره تلاش کنید.";
 $textbotlang['users']['rulesaccept'] = "✅ قوانین را می‌پذیرم";
 $textbotlang['users']['customtextandrandom'] = 'متن دلخواه + عدد رندوم';

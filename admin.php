@@ -4770,17 +4770,27 @@ if ($text == $textbotlang['Admin']['Help']['edithelp']) {
     }
     list($__ftx, $__fkb) = botFeaturesPage();
     Editmessagetext($from_id, $message_id, $__ftx, $__fkb);
-} elseif (preg_match('/verify_(\w+)/', $datain, $dataget)) {
+} elseif (preg_match('/^verify_(\d+)$/D', $datain, $dataget)) {
     $iduser = $dataget[1];
     $userunverify = select("user", "*", "id", $iduser, "select");
-    if ($userunverify['verify'] == "1") {
+    if (!$userunverify) {
+        sendmessage($from_id, 'کاربر پیدا نشد.', $backadmin, 'HTML');
+        return;
+    }
+    $changed = botQuery($pdo, "UPDATE user SET verify='1' WHERE id=? AND (verify IS NULL OR verify<>'1')", $iduser)->rowCount();
+    if (!$changed) {
         sendmessage($from_id, $textbotlang['Admin']['ManageUser']['alreadyverified'] ?? 'کاربر از قبل احراز شده است', $backadmin, 'HTML');
         return;
     }
-    update("user", "verify", "1", "id", $iduser);
     $__vf_id = htmlspecialchars(strval($iduser), ENT_QUOTES, 'UTF-8');
     $__vf_msg = ($textbotlang['Admin']['ManageUser']['verifyeduser'] ?? '✅ کاربر احراز شد')
         . "\n🆔 کاربر: <code>{$__vf_id}</code>";
+    if ((string)($setting['status_verify'] ?? '0') === '1') {
+        $notice = sendmessage($iduser, $textbotlang['users']['VerifyApproved'], null, 'HTML');
+        if (!telegramOk($notice)) {
+            $__vf_msg .= "\n⚠️ پیام اطلاع‌رسانی به کاربر تحویل داده نشد.";
+        }
+    }
     sendmessage($from_id, $__vf_msg, $keyboardadmin, 'HTML');
     step('home', $from_id);
 } elseif (preg_match('/verifyun_(\w+)/', $datain, $dataget)) {
