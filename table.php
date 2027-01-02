@@ -3,15 +3,15 @@ $randomString = bin2hex(random_bytes(3));
 require_once 'config.php';
 require_once 'text.php';
 require_once 'functions.php';
-global $connect;
+global $pdo;
 //-----------------------------------------------------------------
 $tableName = "user";
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'user'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'user'");
+    $table_exists = ($result->rowCount() > 0);
     $tableName = "user";
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE user (
+        $result = $pdo->query("CREATE TABLE user (
         id varchar(500)  PRIMARY KEY,
         ref_code CHAR(32) NOT NULL UNIQUE, 
         limit_usertest int(100) NOT NULL,
@@ -31,10 +31,14 @@ try {
         affiliatescount varchar(100) NOT NULL,
         affiliates varchar(100) NOT NULL,
         verify varchar(50) NOT NULL,
-        username varchar(1000) NOT NULL)
+        username varchar(1000) NOT NULL,
+        prev_user_check VARCHAR(5) DEFAULT '0',
+        prev_user_verified_by VARCHAR(255) DEFAULT '',
+        prev_user_exempt VARCHAR(5) DEFAULT '1',
+        prev_user_locked VARCHAR(5) DEFAULT '0')
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table User".mysqli_error($connect);
+            echo "table User".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
     else {
@@ -59,9 +63,9 @@ try {
         addFieldToTable($tableName, 'roll_Status','false',"bool");
         addFieldToTable($tableName, 'Processing_value_four', '0',"VARCHAR(100)");
         addFieldToTable($tableName, 'ref_code', '', "CHAR(32)");
-        $result_ref = $connect->query("SELECT id FROM user WHERE ref_code IS NULL OR ref_code = ''");
-        if ($result_ref && $result_ref->num_rows > 0) {
-            while ($row = $result_ref->fetch_assoc()) {
+        $result_ref = $pdo->query("SELECT id FROM user WHERE ref_code IS NULL OR ref_code = ''");
+        if ($result_ref && $result_ref->rowCount() > 0) {
+            while ($row = $result_ref->fetch(PDO::FETCH_ASSOC)) {
                 $id = $row['id'];
                 
                 do {
@@ -69,33 +73,31 @@ try {
                     $new_ref_code = bin2hex(random_bytes(16)); // Output: 32 hexadecimal characters
 
                     // Check for duplicates in the database
-                    $stmt_check = $connect->prepare("SELECT id FROM user WHERE ref_code = ?");
-                    $stmt_check->bind_param("s", $new_ref_code);
-                    $stmt_check->execute();
-                    $check_result = $stmt_check->get_result();
-                    $is_duplicate = ($check_result && $check_result->num_rows > 0);
-                    $stmt_check->close();
+                    $stmt_check = $pdo->prepare("SELECT id FROM user WHERE ref_code = ?");
+                    $stmt_check->execute([$new_ref_code]);
+                    $check_result = $stmt_check;
+                    $is_duplicate = ($check_result && $check_result->rowCount() > 0);
+                    $stmt_check->closeCursor();
 
                 } while ($is_duplicate); // Continue as long as the code is duplicate
 
                 // Insert the unique code for the user
-                $stmt_update = $connect->prepare("UPDATE user SET ref_code = ? WHERE id = ?");
-                $stmt_update->bind_param("ss", $new_ref_code, $id);
-                $stmt_update->execute();
-                $stmt_update->close();
+                $stmt_update = $pdo->prepare("UPDATE user SET ref_code = ? WHERE id = ?");
+                $stmt_update->execute([$new_ref_code, $id]);
+                $stmt_update->closeCursor();
             }
         }
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'help'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'help'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE help (
+        $result = $pdo->query("CREATE TABLE help (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         name_os varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
         Media_os varchar(5000) NOT NULL,
@@ -103,19 +105,20 @@ try {
         Description_os TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table help".mysqli_error($connect);
+            echo "table help".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'setting'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'setting'");
+    $table_exists = ($result->rowCount() > 0);
     $tableName = "setting";
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE setting (
+        $result = $pdo->query("CREATE TABLE setting (
+        require_prev_user VARCHAR(5) DEFAULT '0',
         Bot_Status varchar(200)  CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         help_Status varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         roll_Status varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
@@ -134,14 +137,14 @@ try {
         statuscategory varchar(100)  NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table setting".mysqli_error($connect);
+            echo "table setting".($pdo->errorInfo()[2] ?? 'schema error');
         }
         $active_bot_text = "1";
         $active_roll_text = "0";
         $active_phone_text = "0";
         $active_phone_iran_text = "0";
         $active_help = "0";
-$connect->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_usertest_all,time_usertest,val_usertest,help_Status,iran_number,NotUser,namecustome,removedayc,status_verify,statuscategory,copy_cart) VALUES ('$active_bot_text','$active_roll_text','$active_phone_text','1','1','100','$active_help','$active_phone_iran_text','0','0','1','0','1','0')");
+$pdo->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_usertest_all,time_usertest,val_usertest,help_Status,iran_number,NotUser,namecustome,removedayc,status_verify,statuscategory,copy_cart) VALUES ('$active_bot_text','$active_roll_text','$active_phone_text','1','1','100','$active_help','$active_phone_iran_text','0','0','1','0','1','0')");
     } else {
         addFieldToTable($tableName, 'copy_cart', '0',"VARCHAR(20)");
         addFieldToTable($tableName, 'status_verify', '0',"VARCHAR(50)");
@@ -164,71 +167,70 @@ $connect->query("INSERT INTO setting (Bot_Status,roll_Status,get_number,limit_us
         addFieldToTable($tableName, 'namecustome', '0',"VARCHAR(200)");
         addFieldToTable($tableName, 'removedayc', '1',"VARCHAR(100)");
         addFieldToTable($tableName, 'Extra_volume', '0',"VARCHAR(200)");
-        $settingsql = mysqli_fetch_assoc(mysqli_query($connect, "SELECT * FROM setting"));
+        $settingsql = $pdo->query("SELECT * FROM setting")->fetch(PDO::FETCH_ASSOC);
         $active_phone_iran_text = "0";
         if(!isset($settingsql['iran_number'])){
-        $stmt = $connect->prepare("UPDATE setting SET iran_number = ?");
-        $stmt->bind_param("s", $active_phone_iran_text);
-        $stmt->execute();
+        $stmt = $pdo->prepare("UPDATE setting SET iran_number = ?");
+        $stmt->execute([$active_phone_iran_text]);
         }
         if(!isset($settingsql['NotUser'])){
-        $stmt = $connect->prepare("UPDATE setting SET NotUser = ?");
+        $stmt = $pdo->prepare("UPDATE setting SET NotUser = ?");
         $text = "offnotuser";
-        $stmt->bind_param("s", $text);
-        $stmt->execute();
+        $stmt->execute([$text]);
         }
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 
 //-----------------------------------------------------------------
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'admin'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'admin'");
+    $table_exists = ($result->rowCount() > 0);
     if ($table_exists) {
-        $id_admin = mysqli_query($connect, "SELECT * FROM admin");
-        while ($row = mysqli_fetch_assoc($id_admin)) {
+        $admin_ids = [];
+        $id_admin = $pdo->query("SELECT * FROM admin");
+        while ($row = $id_admin->fetch(PDO::FETCH_ASSOC)) {
             $admin_ids[] = $row['id_admin'];
         }
         if (!in_array($adminnumber, $admin_ids)) {
-            $connect->query("INSERT INTO admin (id_admin) VALUES ('$adminnumber')");
+            $pdo->query("INSERT INTO admin (id_admin) VALUES ('$adminnumber')");
             echo "table admin update✅</br>";
         }
     } else {
-        $result =  $connect->query("CREATE TABLE admin (
+        $result =  $pdo->query("CREATE TABLE admin (
         id_admin varchar(200) PRIMARY KEY NOT NULL)");
-        $connect->query("INSERT INTO admin (id_admin) VALUES ('$adminnumber')");
+        $pdo->query("INSERT INTO admin (id_admin) VALUES ('$adminnumber')");
         if (!$result) {
-            echo "table admin".mysqli_error($connect);
+            echo "table admin".($pdo->errorInfo()[2] ?? 'schema error');
         }  }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'channels'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'channels'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result =  $connect->query("CREATE TABLE channels (
+        $result =  $pdo->query("CREATE TABLE channels (
             link varchar(200) NOT NULL )");
         if (!$result) {
-            echo "table channels".mysqli_error($connect);
+            echo "table channels".($pdo->errorInfo()[2] ?? 'schema error');
         }
         }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //--------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'marzban_panel'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'marzban_panel'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE marzban_panel (
+        $result = $pdo->query("CREATE TABLE marzban_panel (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         name_panel varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
         url_panel varchar(2000) NULL,
@@ -248,89 +250,89 @@ try {
         proxies TEXT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table marzban_panel".mysqli_error($connect);
+            echo "table marzban_panel".($pdo->errorInfo()[2] ?? 'schema error');
         }
         }
         else{
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'datelogin'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD datelogin TEXT");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'datelogin'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD datelogin TEXT");
             echo "The datelogin field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'inbounds'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD inbounds TEXT");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'inbounds'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD inbounds TEXT");
             echo "The inbounds field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'proxies'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD proxies TEXT");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'proxies'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD proxies TEXT");
             echo "The proxies field was added ✅";
         }
-         $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'statusTest'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD statusTest VARCHAR(100)");
-            $connect->query("UPDATE marzban_panel SET statusTest = 'ontestshowpanel'");
+         $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'statusTest'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD statusTest VARCHAR(100)");
+            $pdo->query("UPDATE marzban_panel SET statusTest = 'ontestshowpanel'");
             echo "The statusTest field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'status'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD status VARCHAR(100)");
-            $connect->query("UPDATE marzban_panel SET status = 'activepanel'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'status'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD status VARCHAR(100)");
+            $pdo->query("UPDATE marzban_panel SET status = 'activepanel'");
             echo "The status field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'onholdstatus'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD onholdstatus VARCHAR(100)");
-            $connect->query("UPDATE marzban_panel SET onholdstatus = 'offonhold'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'onholdstatus'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD onholdstatus VARCHAR(100)");
+            $pdo->query("UPDATE marzban_panel SET onholdstatus = 'offonhold'");
             echo "The onholdstatus field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'sublink'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD sublink VARCHAR(200)");
-            $connect->query("UPDATE marzban_panel SET sublink = 'onsublink'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'sublink'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD sublink VARCHAR(200)");
+            $pdo->query("UPDATE marzban_panel SET sublink = 'onsublink'");
             echo "The sublink field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'configManual'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD configManual VARCHAR(200)");
-            $connect->query("UPDATE marzban_panel SET configManual = 'offconfig'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'configManual'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD configManual VARCHAR(200)");
+            $pdo->query("UPDATE marzban_panel SET configManual = 'offconfig'");
             echo "The configManual field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'MethodUsername'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD MethodUsername VARCHAR(900)");
-            $connect->query("UPDATE marzban_panel SET MethodUsername = '{$textbotlang['users']['customidAndRandom']}'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'MethodUsername'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD MethodUsername VARCHAR(900)");
+            $pdo->query("UPDATE marzban_panel SET MethodUsername = '{$textbotlang['users']['customidAndRandom']}'");
             echo "The MethodUsername field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'inboundid'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD inboundid VARCHAR(200)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'inboundid'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD inboundid VARCHAR(200)");
             echo "The inboundid field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'linksubx'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD linksubx VARCHAR(500)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'linksubx'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD linksubx VARCHAR(500)");
             echo "The linksubx field was added ✅";
         }
-        $Check_filde = $connect->query("SHOW COLUMNS FROM marzban_panel LIKE 'type'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE marzban_panel ADD type VARCHAR(200)");
-            $connect->query("UPDATE marzban_panel SET type = 'marzban'");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM marzban_panel LIKE 'type'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE marzban_panel ADD type VARCHAR(200)");
+            $pdo->query("UPDATE marzban_panel SET type = 'marzban'");
             echo "The type field was added ✅";
         }
         }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'product'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'product'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE product (
+        $result = $pdo->query("CREATE TABLE product (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         code_product varchar(200)  NULL,
         name_product varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
@@ -341,34 +343,34 @@ try {
         Category varchar(600) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table product".mysqli_error($connect);
+            echo "table product".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
     else{
-        $Check_filde = $connect->query("SHOW COLUMNS FROM product LIKE 'Location'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE product ADD Location VARCHAR(1000)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'Location'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE product ADD Location VARCHAR(1000)");
         } 
-        $Check_filde = $connect->query("SHOW COLUMNS FROM product LIKE 'Category'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE product ADD Category VARCHAR(600)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'Category'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE product ADD Category VARCHAR(600)");
         } 
-        $Check_filde = $connect->query("SHOW COLUMNS FROM product LIKE 'code_product'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE product ADD code_product VARCHAR(200)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM product LIKE 'code_product'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE product ADD code_product VARCHAR(200)");
         } 
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'invoice'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'invoice'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE invoice (
+        $result = $pdo->query("CREATE TABLE invoice (
         id_invoice varchar(200) PRIMARY KEY,
         id_user varchar(200) NULL,
         username varchar(200) NULL,
@@ -382,34 +384,34 @@ try {
         Status varchar(200) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table invoice".mysqli_error($connect);
+            echo "table invoice".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
     else{
-     $Check_filde = $connect->query("SHOW COLUMNS FROM invoice LIKE 'time_sell'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE invoice ADD time_sell VARCHAR(2000)");
+     $Check_filde = $pdo->query("SHOW COLUMNS FROM invoice LIKE 'time_sell'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE invoice ADD time_sell VARCHAR(2000)");
         }    
-        $Check_filde = $connect->query("SHOW COLUMNS FROM invoice LIKE 'user_info'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE invoice ADD user_info TEXT");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM invoice LIKE 'user_info'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE invoice ADD user_info TEXT");
         }    
-        $Check_filde = $connect->query("SHOW COLUMNS FROM invoice LIKE 'Status'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-           $result = $connect->query("ALTER TABLE invoice ADD Status VARCHAR(2000)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM invoice LIKE 'Status'");
+        if ($Check_filde->rowCount() != 1) {
+           $result = $pdo->query("ALTER TABLE invoice ADD Status VARCHAR(2000)");
         }    
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'Payment_report'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'Payment_report'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result =  $connect->query("CREATE TABLE Payment_report (
+        $result =  $pdo->query("CREATE TABLE Payment_report (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         id_user varchar(200),
         id_order varchar(500),
@@ -421,91 +423,91 @@ try {
         invoice varchar(300) NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table Payment_report".mysqli_error($connect);
+            echo "table Payment_report".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
     else{
-      $Check_filde = $connect->query("SHOW COLUMNS FROM Payment_report LIKE 'invoice'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE Payment_report ADD invoice VARCHAR(300)");
+      $Check_filde = $pdo->query("SHOW COLUMNS FROM Payment_report LIKE 'invoice'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE Payment_report ADD invoice VARCHAR(300)");
             echo "The invoice field was added ✅";
         }   
-        $Check_filde = $connect->query("SHOW COLUMNS FROM Payment_report LIKE 'Payment_Method'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE Payment_report ADD Payment_Method VARCHAR(1000)");
+        $Check_filde = $pdo->query("SHOW COLUMNS FROM Payment_report LIKE 'Payment_Method'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE Payment_report ADD Payment_Method VARCHAR(1000)");
             echo "The Payment_Method field was added ✅";
         }   
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'Discount'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'Discount'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result =  $connect->query("CREATE TABLE Discount (
+        $result =  $pdo->query("CREATE TABLE Discount (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         code varchar(2000) NULL,
         price varchar(200) NULL)");
         if (!$result) {
-            echo "table Discount".mysqli_error($connect);
+            echo "table Discount".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
 
-    $result = $connect->query("SHOW TABLES LIKE 'Giftcodeconsumed'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'Giftcodeconsumed'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result =  $connect->query("CREATE TABLE  Giftcodeconsumed (
+        $result =  $pdo->query("CREATE TABLE  Giftcodeconsumed (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         code varchar(2000) NULL,
         id_user varchar(200) NULL)");
         if (!$result) {
-            echo "table Giftcodeconsumed".mysqli_error($connect);
+            echo "table Giftcodeconsumed".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'textbot'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'textbot'");
+    $table_exists = ($result->rowCount() > 0);
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE textbot (
+        $result = $pdo->query("CREATE TABLE textbot (
         id_text varchar(600) PRIMARY KEY NOT NULL,
         text TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table textbot".mysqli_error($connect);
+            echo "table textbot".($pdo->errorInfo()[2] ?? 'schema error');
         }
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_start','{$textbotlang['users']['start']}') ");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_usertest','{$textbotlang['users']['usertest']['usertestbtn']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_Purchased_services','{$textbotlang['Admin']['Status']['title']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_support','{$textbotlang['users']['support']['title']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_help','{$textbotlang['users']['help']['title']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_bot_off','{$textbotlang['users']['botoff']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_roll','{$textbotlang['users']['RulesDescription']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_fq','{$textbotlang['users']['fqbtn']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_dec_fq','{$textbotlang['users']['fqDescription']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_account','{$textbotlang['users']['accountbtn']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_sell','{$textbotlang['users']['buybtn']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_Add_Balance','{$textbotlang['users']['add_balance']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_channel','{$textbotlang['users']['channeldosntjoin']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_Discount','{$textbotlang['users']['Discount']['titlebtn']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_Tariff_list','{$textbotlang['users']['pricelist']}')");
-        $connect->query("INSERT INTO textbot (id_text,text) VALUES ('text_dec_Tariff_list','not set')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_start','{$textbotlang['users']['start']}') ");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_usertest','{$textbotlang['users']['usertest']['usertestbtn']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_Purchased_services','{$textbotlang['Admin']['Status']['title']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_support','{$textbotlang['users']['support']['title']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_help','{$textbotlang['users']['help']['title']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_bot_off','{$textbotlang['users']['botoff']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_roll','{$textbotlang['users']['RulesDescription']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_fq','{$textbotlang['users']['fqbtn']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_dec_fq','{$textbotlang['users']['fqDescription']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_account','{$textbotlang['users']['accountbtn']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_sell','{$textbotlang['users']['buybtn']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_Add_Balance','{$textbotlang['users']['add_balance']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_channel','{$textbotlang['users']['channeldosntjoin']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_Discount','{$textbotlang['users']['Discount']['titlebtn']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_Tariff_list','{$textbotlang['users']['pricelist']}')");
+        $pdo->query("INSERT INTO textbot (id_text,text) VALUES ('text_dec_Tariff_list','not set')");
     }
     else{
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_start','{$textbotlang['users']['start']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_start','{$textbotlang['users']['start']}')");
 
 // یک‌بار: اگر متن استارت هنوز متن پیش‌فرض قدیمی است، کوتاه شود
 try {
@@ -518,65 +520,65 @@ try {
     }
 } catch (Throwable $e) {}
 
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_usertest','{$textbotlang['users']['usertest']['usertestbtn']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Purchased_services','{$textbotlang['Admin']['Status']['title']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_support','{$textbotlang['users']['support']['title']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_help','{$textbotlang['users']['help']['title']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_bot_off','{$textbotlang['users']['botoff']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_roll','{$textbotlang['users']['RulesDescription']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_fq','{$textbotlang['users']['fqbtn']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_dec_fq','{$textbotlang['users']['fqDescription']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_account','{$textbotlang['users']['accountbtn']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_sell','{$textbotlang['users']['buybtn']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Add_Balance','{$textbotlang['users']['add_balance']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_channel','{$textbotlang['users']['channeldosntjoin']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Discount','{$textbotlang['users']['Discount']['titlebtn']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Tariff_list','{$textbotlang['users']['pricelist']}')");
-        $connect->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_dec_Tariff_list','not set')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_usertest','{$textbotlang['users']['usertest']['usertestbtn']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Purchased_services','{$textbotlang['Admin']['Status']['title']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_support','{$textbotlang['users']['support']['title']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_help','{$textbotlang['users']['help']['title']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_bot_off','{$textbotlang['users']['botoff']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_roll','{$textbotlang['users']['RulesDescription']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_fq','{$textbotlang['users']['fqbtn']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_dec_fq','{$textbotlang['users']['fqDescription']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_account','{$textbotlang['users']['accountbtn']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_sell','{$textbotlang['users']['buybtn']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Add_Balance','{$textbotlang['users']['add_balance']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_channel','{$textbotlang['users']['channeldosntjoin']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Discount','{$textbotlang['users']['Discount']['titlebtn']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_Tariff_list','{$textbotlang['users']['pricelist']}')");
+        $pdo->query("INSERT IGNORE INTO textbot (id_text,text) VALUES ('text_dec_Tariff_list','not set')");
 
 
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'PaySetting'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'PaySetting'");
+    $table_exists = ($result->rowCount() > 0);
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE PaySetting (
+        $result = $pdo->query("CREATE TABLE PaySetting (
         NamePay varchar(500) PRIMARY KEY NOT NULL,
         ValuePay TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table PaySetting".mysqli_error($connect);
+            echo "table PaySetting".($pdo->errorInfo()[2] ?? 'schema error');
         }
-        $connect->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('CartDescription','603700000000') ");
-        $connect->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('Cartstatus','oncard') ");
-        $connect->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('apinowpayment','0') ");
-        $connect->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('nowpaymentstatus','offnowpayment') ");
-        $connect->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('digistatus','offdigi') ");
+        $pdo->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('CartDescription','603700000000') ");
+        $pdo->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('Cartstatus','oncard') ");
+        $pdo->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('apinowpayment','0') ");
+        $pdo->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('nowpaymentstatus','offnowpayment') ");
+        $pdo->query("INSERT INTO PaySetting (NamePay,ValuePay) VALUES ('digistatus','offdigi') ");
     }
     else{
-        $connect->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('Cartstatus','oncard') ");
-        $connect->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('CartDescription','603700000000') ");
-        $connect->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('apinowpayment','0')");
-        $connect->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('nowpaymentstatus','offnowpayment')");
-        $connect->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('digistatus','offdigi')");
+        $pdo->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('Cartstatus','oncard') ");
+        $pdo->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('CartDescription','603700000000') ");
+        $pdo->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('apinowpayment','0')");
+        $pdo->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('nowpaymentstatus','offnowpayment')");
+        $pdo->query("INSERT IGNORE INTO PaySetting (NamePay,ValuePay) VALUES ('digistatus','offdigi')");
 
 
 
 
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //----------------------- [ Discount ] --------------------- //
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'DiscountSell'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'DiscountSell'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE DiscountSell (
+        $result = $pdo->query("CREATE TABLE DiscountSell (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         codeDiscount varchar(1000)  NOT NULL,
         price varchar(200)  NOT NULL,
@@ -584,25 +586,25 @@ try {
         usedDiscount varchar(500) NOT NULL,
         usefirst varchar(500) NOT NULL)");
         if (!$result) {
-            echo "table DiscountSell".mysqli_error($connect);
+            echo "table DiscountSell".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }else{
-      $Check_filde = $connect->query("SHOW COLUMNS FROM DiscountSell LIKE 'usefirst'");
-        if (mysqli_num_rows($Check_filde) != 1) {
-            $connect->query("ALTER TABLE DiscountSell ADD usefirst VARCHAR(500)");
+      $Check_filde = $pdo->query("SHOW COLUMNS FROM DiscountSell LIKE 'usefirst'");
+        if ($Check_filde->rowCount() != 1) {
+            $pdo->query("ALTER TABLE DiscountSell ADD usefirst VARCHAR(500)");
             echo "The DiscountSell field was added ✅";
         }   
     }
 } catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //-----------------------------------------------------------------
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'affiliates'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'affiliates'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE affiliates (
+        $result = $pdo->query("CREATE TABLE affiliates (
         description TEXT  CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         status_commission varchar(200)  CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
         Discount varchar(200)  CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NULL,
@@ -612,21 +614,21 @@ try {
         affiliatespercentage varchar(600)  NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table affiliates".mysqli_error($connect);
+            echo "table affiliates".($pdo->errorInfo()[2] ?? 'schema error');
         }
-        $connect->query("INSERT INTO affiliates (description,id_media,status_commission,Discount,affiliatesstatus,affiliatespercentage) VALUES ('none','none','oncommission','onDiscountaffiliates','offaffiliates','0')");
+        $pdo->query("INSERT INTO affiliates (description,id_media,status_commission,Discount,affiliatesstatus,affiliatespercentage) VALUES ('none','none','oncommission','onDiscountaffiliates','offaffiliates','0')");
     }
 }
 catch (Exception $e) {
-    file_put_contents("$randomString.txt",$e->getMessage());
+    error_log('Migration failed: '.$e->getCode());
 }
 //----------------------- [ remove requests ] --------------------- //
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'cancel_service'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'cancel_service'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE cancel_service (
+        $result = $pdo->query("CREATE TABLE cancel_service (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         id_user varchar(500)  NOT NULL,
         username varchar(1000)  NOT NULL,
@@ -634,30 +636,30 @@ try {
         status varchar(1000)  NOT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table cancel_service".mysqli_error($connect);
+            echo "table cancel_service".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
 } catch (Exception $e) {
     file_put_contents('error_log',$e->getMessage());
 }
-$connect->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
+$pdo->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
 
 //----------------------- [ Category ] --------------------- //
 try {
-    $result = $connect->query("SHOW TABLES LIKE 'category'");
-    $table_exists = ($result->num_rows > 0);
+    $result = $pdo->query("SHOW TABLES LIKE 'category'");
+    $table_exists = ($result->rowCount() > 0);
 
     if (!$table_exists) {
-        $result = $connect->query("CREATE TABLE category (
+        $result = $pdo->query("CREATE TABLE category (
         id INT(6) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         remark varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin  NOT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_bin");
         if (!$result) {
-            echo "table category".mysqli_error($connect);
+            echo "table category".($pdo->errorInfo()[2] ?? 'schema error');
         }
     }
 } catch (Exception $e) {
     file_put_contents('error_log',$e->getMessage());
 }
-$connect->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
+$pdo->query("ALTER TABLE `user` CHANGE `Processing_value` `Processing_value` TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;");
 if (function_exists('ensurePanelAdminSchema')) { ensurePanelAdminSchema(); }

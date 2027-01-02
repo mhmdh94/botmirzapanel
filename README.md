@@ -8,7 +8,7 @@
 bash <(curl -sSL https://raw.githubusercontent.com/mhmdh94/botmirzapanel/main/install.sh)
 ```
 
-**آپدیت دستی:** بک‌آپ `config.php` و دیتابیس → فقط فایل‌های PHP را جایگزین کن → **`config.php` را عوض نکن**.
+**قبل از آپدیت** [راهنمای ارتقا و بازگشت](UPGRADE.md) را بخوانید. پوشهٔ runtime و فایل panel_api.php هم باید منتقل شوند. فایل config.php نصب فعلی را حفظ کنید.
 
 ### فایل‌های مهم
 `index.php` · `admin.php` · `functions.php` · `text.php` · `keyboard.php` · `pasarguard.php` · `reseller_volume.php` · `cron/smart_cron.php` · `cron/croncard.php` · `table.php`

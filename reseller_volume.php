@@ -132,7 +132,7 @@ function saveResellerPanelCredentials($url, $username, $password)
     }
     try {
         $st = $pdo->prepare("UPDATE reseller_panel_cfg SET url = ?, username = ?, password = ?, token = NULL, token_time = 0, updated_at = ? WHERE id = 1");
-        $st->execute([$url, $username, $password, time()]);
+        $st->execute([$url, $username, botProtectSecret($password,500), time()]);
         return ['ok' => true, 'panel_id' => 1, 'url' => $url, 'username' => $username];
     } catch (Throwable $e) {
         return ['ok' => false, 'message' => $e->getMessage()];

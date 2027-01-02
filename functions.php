@@ -1,6 +1,9 @@
 <?php
 require_once 'vendor/autoload.php';
 require_once __DIR__ . '/panel_api.php';
+require_once __DIR__ . '/runtime/finance.php';
+require_once __DIR__ . '/runtime/operations.php';
+require_once __DIR__.'/runtime/release.php';
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
@@ -35,6 +38,7 @@ function update($table, $field, $newValue, $whereField = null, $whereValue = nul
         "category"
     ];
     if(!in_array($table, $tables))return;
+    $GLOBALS['botRevision'][$table] = ($GLOBALS['botRevision'][$table] ?? 0) + 1;
     if ($whereField !== null) {
         $sql = "UPDATE $table SET $field = ? WHERE $whereField = ?";
         $stmt = $pdo->prepare($sql);
@@ -57,6 +61,12 @@ function select($table, $field, $whereField = null, $whereValue = null, $type = 
 {
     global $pdo;
 
+    static $cache = [];
+    $key = null;
+    if ($type === 'select' && in_array($table,['setting','product'],true)) {
+        $key = serialize([$table,$field,$whereField,$whereValue,$GLOBALS['botRevision'][$table] ?? 0]);
+        if (isset($cache[$key])) return $cache[$key];
+    }
     $query = "SELECT $field FROM $table";
 
     if ($whereField !== null) {
@@ -79,7 +89,9 @@ function select($table, $field, $whereField = null, $whereValue = null, $type = 
         } elseif ($type == "fetchAll") {
             return $stmt->fetchAll();
         } else {
-            return $stmt->fetch(PDO::FETCH_ASSOC);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($key !== null && $row) $cache[$key]=$row;
+            return $row;
         }
     } catch (PDOException $e) {
         // نسخه 2.4.6: به‌جای توقف کل ربات → ثبت خطا + هشدار + ادامه
@@ -453,7 +465,7 @@ function generateUsername($from_id, $Metode, $username, $randomString, $text)
  */
 function generateAvailableUsername($panel_name)
 {
-    global $ManagePanel, $usernameinvoice;
+    global $ManagePanel;
     // فرمت: ۵ حرف کوچک + ۲ رقم (مثلاً kxmqp47) — کوتاه و خوانا
     $make = function () {
         $letters = '';
@@ -464,9 +476,6 @@ function generateAvailableUsername($panel_name)
     };
     for ($i = 0; $i < 20; $i++) {
         $candidate = $make();
-        if (is_array($usernameinvoice) && in_array($candidate, $usernameinvoice)) {
-            continue;
-        }
         $row = select("invoice", "username", "username", $candidate, "select");
         if ($row) {
             continue;
@@ -544,25 +553,8 @@ function paymentAcquireLock($user_id, $kind = 'pay')
         return null;
     }
     if (!@flock($fp, LOCK_EX | LOCK_NB)) {
-        $stale = false;
-        if (is_file($path) && (time() - intval(@filemtime($path))) > 90) {
-            @flock($fp, LOCK_UN);
-            @fclose($fp);
-            @unlink($path);
-            $stale = true;
-            $fp = @fopen($path, 'c+');
-            if ($fp && @flock($fp, LOCK_EX | LOCK_NB)) {
-                // ok after stale reclaim
-            } else {
-                if ($fp) {
-                    @fclose($fp);
-                }
-                return null;
-            }
-        } else {
-            @fclose($fp);
-            return null;
-        }
+        @fclose($fp);
+        return null;
     }
     @ftruncate($fp, 0);
     @fwrite($fp, strval(time()));
@@ -581,90 +573,8 @@ function paymentReleaseLock($lock)
         @flock($fp, LOCK_UN);
         @fclose($fp);
     }
-    if (!empty($path) && is_file($path)) {
-        @unlink($path);
-    }
 }
 
-/**
- * کسر اتمیک موجودی. در موفقیت موجودی جدید، در شکست false
- */
-function atomicDeductBalance($user_id, $amount)
-{
-    global $pdo;
-    $amount = intval($amount);
-    if ($amount <= 0) {
-        $row = select("user", "Balance", "id", $user_id, "select");
-        return is_array($row) ? intval($row['Balance'] ?? 0) : 0;
-    }
-    try {
-        $st = $pdo->prepare("UPDATE user SET Balance = Balance - :p WHERE id = :id AND CAST(Balance AS SIGNED) >= :p2");
-        $st->execute([':p' => $amount, ':id' => $user_id, ':p2' => $amount]);
-        if ($st->rowCount() < 1) {
-            return false;
-        }
-    } catch (Throwable $e) {
-        if (function_exists('botErrorLog')) {
-            botErrorLog('atomicDeductBalance failed', ['uid' => strval($user_id), 'amount' => $amount, 'err' => $e->getMessage()], 'ERROR', 'wallet');
-        }
-        return false;
-    }
-    $row = select("user", "Balance", "id", $user_id, "select");
-    return is_array($row) ? intval($row['Balance'] ?? 0) : 0;
-}
-
-/**
- * افزایش اتمیک موجودی (برگشت وجه)
- */
-function atomicAddBalance($user_id, $amount)
-{
-    global $pdo;
-    $amount = intval($amount);
-    if ($amount <= 0) {
-        return 0;
-    }
-    try {
-        $st = $pdo->prepare("UPDATE user SET Balance = Balance + :p WHERE id = :id");
-        $st->execute([':p' => $amount, ':id' => $user_id]);
-    } catch (Throwable $e) {
-        if (function_exists('botErrorLog')) {
-            botErrorLog('atomicAddBalance fallback', ['uid' => strval($user_id), 'amount' => $amount, 'err' => $e->getMessage()], 'ERROR', 'wallet');
-        }
-        $row = select("user", "Balance", "id", $user_id, "select");
-        $cur = is_array($row) ? intval($row['Balance'] ?? 0) : 0;
-        update("user", "Balance", $cur + $amount, "id", $user_id);
-    }
-    return $amount;
-}
-
-/**
- * تغییر اتمیک موجودی (+ یا -) در یک دستور SQL — بدون «خواندن، محاسبه، نوشتن».
- * دو درخواست همزمان هر دو اعمال می‌شوند و هیچ‌کدام گم نمی‌شود. موجودی جدید را برمی‌گرداند.
- */
-function atomicAdjustBalance($user_id, $delta)
-{
-    global $pdo;
-    $delta = intval($delta);
-    if ($delta !== 0) {
-        $st = $pdo->prepare("UPDATE user SET Balance = CAST(Balance AS SIGNED) + :d WHERE id = :id");
-        $st->execute([':d' => $delta, ':id' => $user_id]);
-    }
-    $row = select("user", "Balance", "id", $user_id, "select");
-    return is_array($row) ? intval($row['Balance'] ?? 0) : 0;
-}
-
-/** کسر اتمیک با کف صفر (موجودی منفی نمی‌شود). موجودی جدید را برمی‌گرداند. */
-function atomicDeductBalanceFloorZero($user_id, $amount)
-{
-    global $pdo;
-    $amount = intval($amount);
-    if ($amount > 0) {
-        $st = $pdo->prepare("UPDATE user SET Balance = GREATEST(CAST(Balance AS SIGNED) - :p, 0) WHERE id = :id");
-        $st->execute([':p' => $amount, ':id' => $user_id]);
-    }
-    $row = select("user", "Balance", "id", $user_id, "select");
-    return is_array($row) ? intval($row['Balance'] ?? 0) : 0;
-}
 
 /** خط «موجودی فعلی» برای انتهای پیام‌های کیف پول (به متن‌های قابل ویرایش دست نمی‌زند) */
 function botBalanceLine($balance)
@@ -1383,6 +1293,10 @@ function createUserWithRetry($panel_name, $username_ac, array $datac, $is_test =
             $dataoutput = ['username' => null, 'msg' => 'Invalid panel response', 'status' => 'Unsuccessful'];
         }
 
+        if (($dataoutput['status'] ?? '') === 'review') {
+            botTechAlert('create:'.sha1($current_username),'⚠️ ساخت سرویس نیاز به بررسی دارد: '.htmlspecialchars($current_username, ENT_QUOTES, 'UTF-8'));
+            return $dataoutput;
+        }
         if (!empty($dataoutput['username'])) {
             $dataoutput['username_final'] = $dataoutput['username'];
             return $dataoutput;
@@ -1432,19 +1346,7 @@ function createUserWithRetry($panel_name, $username_ac, array $datac, $is_test =
             || strpos($msg, 'قبلا') !== false
         );
 
-        if ($is_panel_retryable) {
-            $panel_try++;
-            if ($panel_try >= $max_panel_tries) {
-                break;
-            }
-            // رفرش توکن پنل و ۵ ثانیه صبر قبل از تلاش بعدی (حداکثر ۳ بار)
-            try {
-                update("marzban_panel", "datelogin", null, "name_panel", $panel_name);
-            } catch (Exception $e) {}
-            usleep(800000); // ~0.8s instead of 5s — avoid worker freeze
-            continue;
-        }
-
+        if ($is_panel_retryable) break;
         if ($is_user_duplicate) {
             $username_try++;
             if ($username_try >= $max_username_tries) {
@@ -1477,8 +1379,8 @@ function outputlink($text)
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
     $userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36';
     curl_setopt($ch, CURLOPT_USERAGENT, $userAgent);
     $response = curl_exec($ch);
@@ -1641,702 +1543,7 @@ function deliverServiceConfigToUser($uid, $textHtml, $replyMarkup = null, $qrPay
     return false;
 }
 
-function DirectPayment($order_id)
-{
-    global $pdo, $ManagePanel, $textbotlang, $keyboard, $from_id, $message_id, $callback_query_id;
-    $setting = select("setting", "*");
-    $admin_ids = select("admin", "id_admin", null, null, "FETCH_COLUMN");
-    $Payment_report = select("Payment_report", "*", "id_order", $order_id, "select");
-    $format_price_cart = number_format($Payment_report['price']);
-    $Balance_id = select("user", "*", "id", $Payment_report['id_user'], "select");
-    $steppay = explode("|", $Payment_report['invoice']);
-    if ($steppay[0] == "getconfigafterpay") {
-        $uname_pay = strval($steppay[1] ?? '');
-        $uid_pay = intval($Payment_report['id_user'] ?? 0);
-        $get_invoice = false;
-        // 1) یوزرنیم + unpaid
-        if ($uname_pay !== '') {
-            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE username = :username AND (Status = 'unpaid' OR status = 'unpaid') LIMIT 1");
-            $stmt->bindParam(':username', $uname_pay, PDO::PARAM_STR);
-            $stmt->execute();
-            $get_invoice = $stmt->fetch(PDO::FETCH_ASSOC);
-        }
-        // 2) همان کاربر + unpaid (اگر یوزرنیم عوض/ناسازگار شده)
-        if ((!$get_invoice || !is_array($get_invoice)) && $uid_pay > 0) {
-            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE id_user = :uid AND (Status = 'unpaid' OR status = 'unpaid') ORDER BY time_sell DESC LIMIT 1");
-            $stmt->bindParam(':uid', $uid_pay, PDO::PARAM_STR);
-            $stmt->execute();
-            $get_invoice = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (is_array($get_invoice)) {
-                error_log("DirectPayment: unpaid found by id_user={$uid_pay} username=" . ($get_invoice['username'] ?? ''));
-            }
-        }
-        // 3) یوزرنیم بدون فیلتر status — فقط اگر هنوز active نشده و مال همین کاربر است
-        if ((!$get_invoice || !is_array($get_invoice)) && $uname_pay !== '' && $uid_pay > 0) {
-            $stmt = $pdo->prepare("SELECT * FROM invoice WHERE username = :username AND id_user = :uid ORDER BY time_sell DESC LIMIT 1");
-            $stmt->bindParam(':username', $uname_pay, PDO::PARAM_STR);
-            $stmt->bindParam(':uid', $uid_pay, PDO::PARAM_STR);
-            $stmt->execute();
-            $row_any = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (is_array($row_any)) {
-                $st = strtolower(strval($row_any['Status'] ?? $row_any['status'] ?? ''));
-                if ($st === 'unpaid' || $st === '' || $st === '0') {
-                    $get_invoice = $row_any;
-                } else {
-                    error_log("DirectPayment: invoice exists but status={$st} for {$uname_pay}");
-                }
-            }
-        }
-        if (!$get_invoice || !is_array($get_invoice)) {
-            // فاکتور unpaid پیدا نشد — فقط شارژ کیف + اطلاع به کاربر و ادمین
-            $uname_try = strval($steppay[1] ?? '-');
-            // نسخه 2.6.143: این خطا دیگر به چت خطای ادمین (botErrorLog) ارسال نمیشود، فقط در فایل لاگ ثبت و در کانال گزارش (پایینتر) اطلاع داده میشود — تا اسپم کم شود. شارژ کیف پول (زیر) بدون تغییر باقی مانده.
-            error_log('DirectPayment getconfigafterpay: invoice not found for ' . $uname_try . ' order=' . strval($order_id));
-            $uid = intval($Payment_report['id_user']);
-            $credit_amount = function_exists('getPaymentCreditAmount') ? intval(getPaymentCreditAmount($Payment_report)) : intval($Payment_report['price']);
-            $Balance_id = select("user", "*", "id", $uid, "select");
-            $bal_before = intval(is_array($Balance_id) ? ($Balance_id['Balance'] ?? 0) : 0);
-            // قبلاً اینجا مبلغ واریز به جای موجودی جدید در لاگ ثبت می‌شد
-            $bal_now = atomicAdjustBalance($uid, $credit_amount);
-            if (function_exists('logWalletTx')) {
-                logWalletTx($uid, 'deposit', $credit_amount, intval($bal_now), 'واریز پس از خرید (فاکتور unpaid یافت نشد): ' . $uname_try);
-            }
-            update("Payment_report", "payment_Status", "paid", "id_order", $order_id);
-            $credit_fmt = number_format($credit_amount);
-            $user_msg = "✅ مبلغ <b>{$credit_fmt}</b> تومان به کیف پول شما اضافه شد.\n"
-                . "سرویس به‌صورت خودکار ساخته نشد.\n"
-                . "چند لحظه دیگر دوباره از منوی خرید اقدام کنید؛ مبلغ از موجودی کم می‌شود.\n"
-                . "🧾 <code>{$order_id}</code>";
-            sendmessage($uid, $user_msg, null, 'HTML');
-            $GLOBALS['payment_user_notified'] = true;
-            $uname_tg = is_array($Balance_id) ? strval($Balance_id['username'] ?? '-') : '-';
-            $admin_msg = "⚠️ <b>خرید پس از پرداخت — ساخت خودکار ناموفق</b>\n"
-                . "🆔 کاربر: <code>{$uid}</code>\n"
-                . "👤 @{$uname_tg}\n"
-                . "🔑 یوزرنیم درخواستی: <code>" . htmlspecialchars($uname_try, ENT_QUOTES, 'UTF-8') . "</code>\n"
-                . "💰 مبلغ واریز به کیف: <b>{$credit_fmt}</b> تومان\n"
-                . "🧾 سفارش: <code>{$order_id}</code>\n"
-                . "📝 دلیل: فاکتور unpaid پیدا نشد (یوزر تکراری/INSERT ناموفق، وضعیت عوض‌شده، یا حذف فاکتور).";
-            // نسخه 2.6.143: پیام مستقیم به چت تکتک ادمین ها حذف شد (تکراری بود) — فقط در کانال گزارش ارسال میشود
-            if (function_exists('sendChannelReport')) {
-                sendChannelReport('rpt_create_error', $admin_msg);
-            }
-            return;
-        }
-        $username_ac = $get_invoice['username'];
-        $randomString = bin2hex(random_bytes(2));
-        $marzban_list_get = select("marzban_panel", "*", "name_panel", $get_invoice['Service_location'], "select");
-        $date = strtotime("+" . $get_invoice['Service_time'] . "days");
-        if (intval($get_invoice['Service_time']) == 0) {
-            $timestamp = 0;
-        } else {
-            $timestamp = strtotime(date("Y-m-d H:i:s", $date));
-        }
-        $datac = array(
-            'expire' => $timestamp,
-            'data_limit' => $get_invoice['Volume'] * pow(1024, 3),
-        );
-        $dataoutput = createUserWithRetry($marzban_list_get['name_panel'], $username_ac, $datac);
-        if (!empty($dataoutput['username_final'])) {
-            $username_ac = $dataoutput['username_final'];
-        }
-
-        if ($dataoutput['username'] == null) {
-            if (function_exists('botErrorLog')) {
-                botErrorLog('create user failed after payment', [
-                    'order' => $order_id,
-                    'uid' => intval($Payment_report['id_user'] ?? 0),
-                    'username' => $username_ac ?? null,
-                    'panel' => $marzban_list_get['name_panel'] ?? null,
-                    'panel_msg' => is_string($dataoutput['msg'] ?? null) ? $dataoutput['msg'] : json_encode($dataoutput['msg'] ?? null, JSON_UNESCAPED_UNICODE),
-                ], 'ERROR', 'panel');
-            }
-            $err_msg = formatPanelErrorMsg($dataoutput['msg'] ?? null);
-            $pay_amount = intval($Payment_report['price']);
-            $refunded = refundBalanceIfDeducted($Payment_report['id_user'], $pay_amount, null);
-            if ($refunded > 0 && function_exists('logWalletTx')) {
-                $__rb = select("user", "Balance", "id", $Payment_report['id_user'], "select");
-                logWalletTx($Payment_report['id_user'], 'refund', $refunded, intval(is_array($__rb) ? ($__rb['Balance'] ?? 0) : 0), 'برگشت وجه: ساخت سرویس ناموفق (سفارش ' . $order_id . ')');
-            }
-            update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-            $price_fmt = number_format($pay_amount);
-            if ($refunded > 0) {
-                $msg_user = "❌ در ساخت سرویس خطایی رخ داد.
-
-"
-                    . "💰 مبلغ {$price_fmt} تومان به کیف پول شما برگشت داده شد.
-"
-                    . "لطفاً دوباره از منو مراحل خرید را انجام دهید.
-
-"
-                    . "🛒 کد پی‌گیری: {$order_id}";
-                $admin_extra = "
-
-💰 مبلغ {$price_fmt} تومان به کیف پول کاربر برگشت داده شد.";
-            } else {
-                $msg_user = "❌ در ساخت سرویس خطایی رخ داد.
-
-"
-                    . "لطفاً دوباره تلاش کنید یا با پشتیبانی در ارتباط باشید.
-
-"
-                    . "🛒 کد پی‌گیری: {$order_id}";
-                $admin_extra = "
-
-ℹ️ مبلغی به کیف پول اضافه نشد.";
-            }
-            sendmessage($Balance_id['id'], $msg_user, $keyboard, 'HTML');
-            $GLOBALS['payment_user_notified'] = true;
-            $texterros = sprintf($textbotlang['users']['buy']['errorInCreate'], $err_msg, $Balance_id['id'], $Balance_id['username']);
-            $texterros .= $admin_extra;
-            foreach ($admin_ids as $admin) {
-                sendmessage($admin, $texterros, null, 'HTML');
-            }
-            if (function_exists('sendChannelReport') && isset($textbotlang['Admin']['Report']['create_error'])) {
-                $refund_txt = ($refunded > 0) ? (number_format($refunded) . ' تومان برگشت شد') : 'برگشت وجه نداشت';
-                $panel_n = $get_invoice['Service_location'] ?? '-';
-                $uname_try = $get_invoice['username'] ?? ($dataoutput['username_final'] ?? '-');
-                $ch_err = sprintf(
-                    $textbotlang['Admin']['Report']['create_error'],
-                    $Balance_id['id'],
-                    $Balance_id['username'] ?? '-',
-                    $uname_try,
-                    $panel_n,
-                    $err_msg,
-                    $refund_txt,
-                    'خرید پس از پرداخت / DirectPayment'
-                );
-                sendChannelReport('rpt_create_error', $ch_err);
-            }
-            return;
-        }
-        if (!empty($get_invoice['username']) && $get_invoice['username'] !== $username_ac) {
-            update("invoice", "username", $username_ac, "id_invoice", $get_invoice['id_invoice']);
-            $get_invoice['username'] = $username_ac;
-        }
-        $uid_buyer = intval($get_invoice['id_user'] ?? ($Balance_id['id'] ?? 0));
-        $output_config_link = "";
-        $config = "";
-        $configqr = "";
-        if (($marzban_list_get['sublink'] ?? '') == "onsublink") {
-            $output_config_link = strval($dataoutput['subscription_url'] ?? '');
-        }
-        if (($marzban_list_get['configManual'] ?? '') == "onconfig") {
-            if (isset($dataoutput['configs']) && is_array($dataoutput['configs']) && count($dataoutput['configs']) != 0) {
-                foreach ($dataoutput['configs'] as $configs) {
-                    $config .= "\n" . $configs;
-                    $configqr .= $configs;
-                }
-            }
-        }
-        $__svc_kb = null;
-        // نسخه 2.6.12: serviceInfoKeyboard لینک کپی را از $dataoutput سراسری می‌خواند
-        $GLOBALS['dataoutput'] = $dataoutput;
-        $textcreatuser = sprintf($textbotlang['users']['buy']['createservice'], $dataoutput['username'], $get_invoice['name_product'], $config, $output_config_link);
-        $GLOBALS['__bot_buy_effect'] = '5046509860389126442';
-        $__svc_kb = function_exists('serviceInfoKeyboard') ? serviceInfoKeyboard(intval($get_invoice['Service_time'] ?? 0) . ' روز', intval($get_invoice['Volume'] ?? 0) . ' گیگابایت') : null;
-        // نسخه 2.6.14: مبلغ و موجودی فعلی زیر پیام سرویس (خرید بعد از تأیید رسید)
-        try {
-            $__br_pay = select("user", "Balance", "id", $uid_buyer, "select");
-            // نسخه 2.6.119: مبلغ نمایشی باید همان مبلغ واقعا کسرشده (با تخفیف وفاداری) باشد، نه قیمت خام ذخیرهشده در فاکتور unpaid
-            // نسخه 2.6.137: price_product فاکتور از ابتدا مبلغ نهایی تخفیفخورده است - دیگر محاسبه دوباره نمیشود
-            $__pp_pay = intval($get_invoice['price_product'] ?? 0);
-            $textcreatuser .= "\n\n" . ($__pp_pay > 0 ? "💰 مبلغ: <b>" . number_format($__pp_pay) . "</b> تومان\n" : '')
-                . "👛 موجودی فعلی: <b>" . number_format(intval(is_array($__br_pay) ? ($__br_pay['Balance'] ?? 0) : 0)) . "</b> تومان";
-        } catch (Throwable $e) {
-        }
-        if ($output_config_link === '' && $config === '') {
-            $textcreatuser .= "\n\n⚠️ لینک اشتراک از پنل دریافت نشد. از «سرویس‌های من» وضعیت را بررسی کنید یا با پشتیبانی در تماس باشید.";
-        }
-
-        // ارسال کانفیگ به کاربر با retry شبکه (QR یا متن)
-        $__sent_cfg = false;
-        $qr_payload = '';
-        if (true) {
-            if (($marzban_list_get['configManual'] ?? '') == "onconfig" && !empty($configqr)) {
-                $qr_payload = $configqr;
-            } elseif (($marzban_list_get['sublink'] ?? '') == "onsublink" && $output_config_link !== '') {
-                $qr_payload = $output_config_link;
-            }
-            // نسخه 2.6.12: پیام «رسید ارسال شد» قبلی حذف شود تا با پیام سرویس تناقض نداشته باشد
-            if (function_exists('botTakeReceiptUserMsg')) {
-                $__rm = botTakeReceiptUserMsg($Payment_report['id_order'] ?? '');
-                if ($__rm && strval($__rm['chat_id']) === strval($uid_buyer)) {
-                    deletemessage($uid_buyer, intval($__rm['message_id']));
-                }
-            }
-            if (function_exists('deliverServiceConfigToUser')) {
-                $__sent_cfg = deliverServiceConfigToUser($uid_buyer, $textcreatuser, $__svc_kb ?? null, $qr_payload !== '' ? $qr_payload : null);
-            } else {
-                $r = sendmessage($uid_buyer, $textcreatuser, $__svc_kb ?? null, 'HTML');
-                $__sent_cfg = function_exists('telegramOk') ? telegramOk($r) : true;
-            }
-        }
-        if ($__sent_cfg) {
-            $GLOBALS['payment_user_notified'] = true;
-        }
-        if (!$__sent_cfg) {
-            if (function_exists('botErrorLog')) { botErrorLog('config message not delivered to user', ['order' => $order_id, 'uid' => $uid_buyer, 'username' => $username_ac ?? null], 'ERROR', 'buy'); } else { error_log("DirectPayment: config NOT sent to user {$uid_buyer} order={$order_id}"); }
-            // یک تلاش تأخیری آخر (بعد از قطع کوتاه شبکه)
-            @usleep(500000);
-            if (function_exists('deliverServiceConfigToUser')) {
-                $__sent_cfg = deliverServiceConfigToUser(
-                    $uid_buyer,
-                    $textcreatuser . "\n\n⚠️ ارسال قبلی ناموفق بود؛ لینک اشتراک:",
-                    $__svc_kb ?? null,
-                    $qr_payload !== '' ? $qr_payload : ($output_config_link !== '' ? $output_config_link : null)
-                );
-            }
-            if ($__sent_cfg) {
-                $GLOBALS['payment_user_notified'] = true;
-            }
-        }
-        if (!$__sent_cfg) {
-            try {
-                foreach ($admin_ids as $admin) {
-                    sendmessage($admin, "⚠️ سرویس ساخته شد ولی پیام/QR به کاربر <code>{$uid_buyer}</code> ارسال نشد (خطای شبکه تلگرام).\n🔑 <code>{$username_ac}</code>\n🛒 {$order_id}\nاز «سرویس‌های من» لینک قابل مشاهده است.", null, 'HTML');
-                }
-            } catch (Throwable $e) {
-            }
-            try {
-                // حداقل به کاربر بگو سرویس ساخته شده حتی اگر جزئیات نرفت
-                telegramRetry('sendMessage', [
-                    'chat_id' => $uid_buyer,
-                    'text' => "✅ پرداخت تأیید و سرویس <code>{$username_ac}</code> ساخته شد.\nاگر لینک را دریافت نکردید از «سرویس‌های من» باز کنید یا با پشتیبانی در تماس باشید.",
-                    'parse_mode' => 'HTML',
-                ], 3);
-            } catch (Throwable $e) {
-            }
-        }
-        // نسخه 2.6.92: بعد از تایید رسید کارت‌به‌کارت (غیر mikrotik)، کیبورد منوی اصلی هم باز شود
-        try {
-            sendmessage($uid_buyer, ($textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی'), (function_exists('botMenuForBalance') ? (botMenuForBalance($uid_buyer) ?: ($keyboard ?? null)) : ($keyboard ?? null)), 'HTML');
-        } catch (Throwable $e) {
-        }
-        $partsdic = explode("_", $Balance_id['Processing_value_four']);
-
-        // نسخه 2.6.122: تخفیف وفاداری قبل از کد تخفیف دستی و محاسبه پورسانت اعمال میشود (در مسیر خرید بعد از تایید رسید کارت به کارت)
-        // نسخه 2.6.137: get_invoice['price_product'] از ابتدا (در لحظه پیشفاکتور) مبلغ نهایی تخفیفخورده را دارد - دیگر محاسبه دوباره نمیشود
-        if ($partsdic[0] == "dis") {
-            $SellDiscountlimit = select("DiscountSell", "*", "codeDiscount", $partsdic[1], "select");
-            // نسخه 2.6.41: کد ممکن است بعد از رسید (با رسیدن تاریخ) حذف شده باشد
-            if (is_array($SellDiscountlimit)) {
-                $value = intval($SellDiscountlimit['usedDiscount']) + 1;
-                update("DiscountSell", "usedDiscount", $value, "codeDiscount", $partsdic[1]);
-            }
-            $stmt = $pdo->prepare("INSERT INTO Giftcodeconsumed (id_user,code) VALUES (:id_user,:code)");
-            $stmt->bindParam(':id_user', $Balance_id['id']);
-            $stmt->bindParam(':code', $partsdic[1]);
-            $stmt->execute();
-            // نسخه 2.6.137: get_invoice['price_product'] از ابتدا مبلغ نهایی (شامل همین کد تخفیف دستی) است - دوباره کسر نمیشود، وگرنه تخفیف دوبار اعمال میشد
-            $pricediscount = $get_invoice['price_product'];
-            // نسخه 2.6.62: گزارش جدای کد تخفیف حذف شد؛ کد در همان گزارش خرید می‌آید
-            $__buy_dc_code_ap = strval($partsdic[1] ?? '');
-        } else {
-            $pricediscount = null;
-        }
-        $affiliatescommission = select("affiliates", "*", null, null, "select");
-        if (is_array($affiliatescommission)
-            && (($affiliatescommission['status_commission'] ?? '') == "oncommission")
-            && !empty($Balance_id['affiliates'])
-            && intval($Balance_id['affiliates']) > 0
-        ) {
-            $aff_pct = floatval($affiliatescommission['affiliatespercentage'] ?? 0);
-            $base_price = ($pricediscount === null)
-                ? floatval($get_invoice['price_product'] ?? 0)
-                : floatval($pricediscount);
-            $result = ($base_price * $aff_pct) / 100.0;
-            $result_int = intval(round($result / 1000)) * 1000;
-            $aff_uid = intval($Balance_id['affiliates']);
-            if ($result_int > 0 && $aff_uid > 0 && $aff_uid !== intval($Balance_id['id'] ?? 0)) {
-                $user_Balance = select("user", "*", "id", $aff_uid, "select");
-                if (is_array($user_Balance)) {
-                    if (function_exists('atomicAddBalance')) {
-                        atomicAddBalance($aff_uid, $result_int);
-                    } else {
-                        $Balance_prim = intval($user_Balance['Balance'] ?? 0) + $result_int;
-                        update("user", "Balance", $Balance_prim, "id", $aff_uid);
-                    }
-                    if (function_exists("addAffiliatesBalance")) {
-                        addAffiliatesBalance($aff_uid, $result_int);
-                    }
-                    $result_fmt = number_format($result_int);
-                    $textadd = sprintf(
-                        $textbotlang['users']['affiliates']['porsantuser'] ?? "🎁 پورسانت %s تومان واریز شد.",
-                        $result_fmt
-                    ) . botUserBalanceLine($aff_uid);
-                    sendmessage($aff_uid, $textadd, botMenuForBalance($aff_uid), 'HTML');
-                    if (function_exists('sendChannelReport')) {
-                        $__buy_amt = number_format(intval(round($base_price)));
-                        $__pct_l = rtrim(rtrim(number_format($aff_pct, 2, '.', ''), '0'), '.');
-                        sendChannelReport(
-                            'rpt_affiliate_buy',
-                            "🤝 <b>پورسانت خرید (مشارکت در فروش)</b>
-"
-                            . "👤 معرف: <code>{$aff_uid}</code>
-"
-                            . "🛒 خریدار: <code>" . intval($Balance_id['id'] ?? 0) . "</code>
-"
-                            . "📦 مبلغ خرید: <b>{$__buy_amt}</b> تومان
-"
-                            . "📊 درصد: <b>{$__pct_l}٪</b>
-"
-                            . "💰 پورسانت واریزی: <b>{$result_fmt}</b> تومان
-"
-                            . "🔑 سرویس: <code>" . htmlspecialchars(strval($get_invoice['username'] ?? ''), ENT_QUOTES, 'UTF-8') . "</code>
-"
-                        );
-                    }
-                }
-            }
-        }
-        $Balance_prims = atomicDeductBalanceFloorZero($Balance_id['id'], intval($get_invoice['price_product']));
-        $balanceformatsell = number_format($Balance_prims, 0);
-        if (function_exists('logWalletTx')) {
-            logWalletTx($Balance_id['id'], 'buy', intval($get_invoice['price_product']), $Balance_prims, 'خرید سرویس: ' . ($get_invoice['username'] ?? ''));
-        }
-        if (function_exists('recordSale')) {
-            recordSale($get_invoice['id_user'], $get_invoice['price_product'], 'buy', $get_invoice['username'], $get_invoice['id_invoice'] ?? null);
-        }
-        $pay_amt_fmt = number_format(intval($Payment_report['price'] ?? 0));
-        $buy_amt_fmt = number_format(intval($get_invoice['price_product']));
-        $order_id_rep = $Payment_report['id_order'] ?? $order_id ?? '-';
-        $active_svc_ap = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($get_invoice['id_user']) : 0;
-        $text_report = sprintf(
-            $textbotlang['users']['Report']['reportbuyafterpay'],
-            $get_invoice['username'],
-            $buy_amt_fmt,
-            $pay_amt_fmt,
-            $get_invoice['Volume'],
-            $get_invoice['id_user'],
-            $Balance_id['username'] ?? '-',
-            $active_svc_ap,
-            $get_invoice['Service_location'],
-            $balanceformatsell,
-            $order_id_rep
-        );
-        // نسخه 2.6.62: کد تخفیف در همان گزارش خرید
-        if (!empty($__buy_dc_code_ap) && function_exists('botReceiptDiscountLine')) {
-            $text_report .= "\n" . botReceiptDiscountLine('extdis|' . $__buy_dc_code_ap)
-                . (isset($pricediscount) && $pricediscount !== null ? "\n💸 قیمت بعد از تخفیف: <b>" . number_format(intval(round($pricediscount))) . "</b> تومان" : '');
-        }
-        if (function_exists('sendChannelReport')) {
-            sendChannelReport('rpt_buy_after_pay', $text_report);
-        } elseif (strlen($setting['Channel_Report'] ?? '') > 0) {
-            telegram('sendmessage', [
-                'chat_id' => $setting['Channel_Report'],
-                'text' => $text_report,
-                'parse_mode' => "HTML"
-            ]);
-        }
-        // همیشه با id_invoice تا بعد از تغییر یوزرنیم گم نشود
-        if (!empty($get_invoice['id_invoice'])) {
-            update("invoice", "Status", "active", "id_invoice", $get_invoice['id_invoice']);
-            update("invoice", "status", "active", "id_invoice", $get_invoice['id_invoice']);
-        } else {
-            update("invoice", "Status", "active", "username", $username_ac);
-            update("invoice", "status", "active", "username", $username_ac);
-        }
-    } elseif (($steppay[0] ?? '') === 'extendafterpay') {
-        // تمدید بعد از تأیید رسید
-        $ext_username = $steppay[1] ?? '';
-        $ext_code = $steppay[2] ?? '';
-        $uid = intval($Payment_report['id_user']);
-        $credit_amount = function_exists('getPaymentCreditAmount') ? intval(getPaymentCreditAmount($Payment_report)) : intval($Payment_report['price']);
-        // ۱) واریز مبلغ پرداختی
-        $bal_now = atomicAdjustBalance($uid, $credit_amount);
-        $Balance_id = select("user", "*", "id", $uid, "select");
-        if (function_exists('logWalletTx')) {
-            logWalletTx($uid, 'deposit', $credit_amount, $bal_now, 'واریز برای تمدید سرویس: ' . $ext_username);
-        }
-        $nameloc = select("invoice", "*", "username", $ext_username, "select");
-        $product = false;
-        if ($nameloc && $ext_code !== '') {
-            global $pdo;
-            $stmt = $pdo->prepare("SELECT * FROM product WHERE (Location = :Location OR location = '/all') AND code_product = :code_product LIMIT 1");
-            $stmt->bindValue(':Location', $nameloc['Service_location']);
-            $stmt->bindValue(':code_product', $ext_code);
-            $stmt->execute();
-            $product = $stmt->fetch(PDO::FETCH_ASSOC);
-        }
-        if (!$nameloc || !$product) {
-            update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-            sendmessage($uid, "✅ مبلغ " . number_format($credit_amount) . " تومان به کیف پول واریز شد.\n⚠️ تمدید خودکار انجام نشد؛ از «سرویس‌های من» دوباره تمدید کنید.", null, 'HTML');
-            return;
-        }
-        // نسخه 2.6.137: مبلغ نهایی (وفاداری + کد تخفیف دستی در صورت وجود) از قبل در لحظه ثبت رسید قفل و در steppay[3] ذخیره شده بود -
-        // اینجا دیگر تخفیف وفاداری از نو محاسبه نمیشود، چون ممکن است سطح وفاداری کاربر در فاصله تا تأیید رسید تغییر کرده باشد
-        // و مبلغی که از کاربر خواسته شده (و او واریز کرده) باید دقیقا همان مبلغی باشد که کسر/ثبت میشود.
-        $__locked_price = (isset($steppay[3]) && is_numeric($steppay[3])) ? intval($steppay[3]) : -1;
-        $price_ext = ($__locked_price >= 0) ? $__locked_price : ((function_exists('applyLoyaltyDiscount')) ? applyLoyaltyDiscount($uid, intval($product['price_product'])) : intval($product['price_product']));
-        // نسخه 2.6.7: کد تخفیف تمدید که قبل از پرداخت ثبت شده بود (مبلغ از قبل در price_ext لحاظ شده - اینجا فقط رزرو نهایی ظرفیت کد انجام میشود)
-        $__xd_code = strval($steppay[4] ?? '');
-        $__xd_used = false;
-        $__xd_release = function () use (&$__xd_used, $__xd_code, $pdo) {
-            if (!$__xd_used) {
-                return;
-            }
-            try {
-                $pdo->prepare("UPDATE DiscountSell SET usedDiscount = GREATEST(CAST(usedDiscount AS SIGNED) - 1, 0) WHERE codeDiscount = ?")->execute([$__xd_code]);
-            } catch (Throwable $e) {
-            }
-            $__xd_used = false;
-        };
-        if ($__xd_code !== '') {
-            try {
-                $__xr = $pdo->prepare("UPDATE DiscountSell SET usedDiscount = CAST(usedDiscount AS SIGNED) + 1 WHERE codeDiscount = ? AND CAST(usedDiscount AS SIGNED) < CAST(limitDiscount AS SIGNED) AND (expire_at = 0 OR expire_at > UNIX_TIMESTAMP())");
-                $__xr->execute([$__xd_code]);
-                if ($__xr->rowCount() > 0) {
-                    $__xd_used = true;
-                }
-            } catch (Throwable $e) {
-            }
-        }
-        $bal_row = select("user", "Balance", "id", $uid, "select");
-        $bal_now = is_array($bal_row) ? intval($bal_row['Balance'] ?? 0) : intval($bal_row);
-        if ($bal_now < $price_ext) {
-            $__xd_release();
-            update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-            sendmessage($uid, "✅ مبلغ " . number_format($credit_amount) . " تومان واریز شد.\n⚠️ موجودی برای تکمیل تمدید کافی نیست. از «سرویس‌های من» تمدید را دوباره بزنید.", null, 'HTML');
-            return;
-        }
-        // ۲) کسر هزینه تمدید
-        if (function_exists('atomicDeductBalance')) {
-            $bal_after = atomicDeductBalance($uid, $price_ext);
-            if ($bal_after === false) {
-                $__xd_release();
-                update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-                sendmessage($uid, "✅ مبلغ واریز شد ولی کسر تمدید ممکن نشد. از «سرویس‌های من» تمدید کنید.", null, 'HTML');
-                return;
-            }
-        } else {
-            $bal_after = $bal_now - $price_ext;
-            update("user", "Balance", $bal_after, "id", $uid);
-        }
-        if (function_exists('logWalletTx')) {
-            logWalletTx($uid, 'renew', $price_ext, $bal_after, 'تمدید سرویس (پس از پرداخت): ' . $ext_username);
-        }
-        $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
-        try {
-            if (!$ManagePanel || !$marzban_list_get) throw new RuntimeException('Panel unavailable');
-            $ManagePanel->ResetUserDataUsage($nameloc['Service_location'], $ext_username);
-            $days = intval($product['Service_time']);
-            $newDate = $days === 0 ? 0 : strtotime("+{$days} day");
-            $data_limit = intval($product['Volume_constraint']) * pow(1024, 3);
-            $datam = ["expire" => $newDate, "data_limit" => $data_limit];
-            $ManagePanel->Modifyuser($ext_username, $nameloc['Service_location'], $datam);
-            update("invoice", "Status", "active", "id_invoice", $nameloc['id_invoice']);
-            update("invoice", "time_sell", date('Y-m-d H:i:s'), "id_invoice", $nameloc['id_invoice']);
-            update("invoice", "Service_time", $product['Service_time'], "username", $ext_username);
-            update("invoice", "Volume", $product['Volume_constraint'], "username", $ext_username);
-            // نسخه 2.6.137: فاکتور باید مبلغ واقعا کسرشده (price_ext، شامل تخفیف وفاداری/کد) را ثبت کند، نه قیمت خام محصول
-            update("invoice", "price_product", $price_ext, "username", $ext_username);
-            if (!empty($product['name_product'])) {
-                update("invoice", "name_product", $product['name_product'], "username", $ext_username);
-            }
-            if (function_exists('resetSmartCronWarnings')) {
-                resetSmartCronWarnings($ext_username, $nameloc['Service_location']);
-            }
-            if (function_exists('recordSale')) {
-                recordSale($uid, $price_ext, 'renew', $ext_username, $nameloc['id_invoice'] ?? null);
-            }
-            $keyb = json_encode([
-                'inline_keyboard' => [
-                    [['text' => $textbotlang['users']['status']['backlist'] ?? 'سرویس‌های من', 'callback_data' => 'backorder']],
-                    [['text' => $textbotlang['users']['status']['backservice'] ?? 'جزئیات سرویس', 'callback_data' => 'product_' . $ext_username]],
-                ]
-            ]);
-            // نسخه 2.6.16: پیام «رسید ارسال شد» تمدید حذف شود
-            if (function_exists('botTakeReceiptUserMsg')) {
-                $__rm_x = botTakeReceiptUserMsg($Payment_report['id_order'] ?? '');
-                if ($__rm_x && strval($__rm_x['chat_id']) === strval($uid)) {
-                    deletemessage($uid, intval($__rm_x['message_id']));
-                }
-            }
-            sendmessage($uid, function_exists('botRenewDoneText') ? botRenewDoneText($ext_username, $product, $price_ext, $bal_after ?? null, (!empty($__xd_used) ? $__xd_code : '')) : ($textbotlang['users']['extend']['thanks'] ?? '✅ تمدید با موفقیت انجام شد.'), $keyb, 'HTML');
-            $GLOBALS['payment_user_notified'] = true;
-            $tg_name = $Balance_id['username'] ?? '-';
-            $active_svc = function_exists('countUserTrulyActiveServices') ? countUserTrulyActiveServices($uid) : 0;
-            $bal_fmt = number_format(intval(select("user", "Balance", "id", $uid, "select")['Balance'] ?? $bal_after));
-            $text_report = sprintf(
-                $textbotlang['Admin']['Report']['extend'],
-                $ext_username,
-                number_format($price_ext),
-                $product['name_product'],
-                $uid,
-                $tg_name,
-                $active_svc,
-                $nameloc['Service_location'],
-                $bal_fmt
-            );
-            // نسخه 2.6.54: کد تخفیف تمدید (کارت‌به‌کارت) در گزارش کانال
-            if (!empty($__xd_used) && $__xd_code !== '' && function_exists('botReceiptDiscountLine')) {
-                $text_report .= "\n" . botReceiptDiscountLine('extdis|' . $__xd_code);
-            }
-            if (function_exists('sendChannelReport')) {
-                sendChannelReport('rpt_extend', $text_report);
-            }
-            // نسخه 2.6.58: پورسانت معرف از تمدید (کارت‌به‌کارت)
-            if (function_exists('botPayRenewCommission')) {
-                botPayRenewCommission($uid, $price_ext, $ext_username);
-            }
-        } catch (Throwable $e) {
-            // برگرداندن هزینه تمدید در صورت خطای پنل
-            if (isset($__xd_release) && is_callable($__xd_release)) {
-                $__xd_release();
-            }
-            if (function_exists('atomicAddBalance')) {
-                atomicAddBalance($uid, $price_ext);
-            } else {
-                $br = select("user", "Balance", "id", $uid, "select");
-                $bv = is_array($br) ? intval($br['Balance'] ?? 0) : intval($br);
-                update("user", "Balance", $bv + $price_ext, "id", $uid);
-            }
-            sendmessage($uid, "❌ تمدید با خطا مواجه شد. مبلغ تمدید به کیف پول برگشت.\nاز «سرویس‌های من» دوباره تلاش کنید.", null, 'HTML');
-            if (function_exists('botLogException')) { botLogException($e, 'renew'); } else { error_log('extendafterpay fail: ' . $e->getMessage()); }
-            // نسخه 2.4.6: ثبت برگشت وجه + خبر به ادمین و کانال
-            try {
-                $__rb = select("user", "Balance", "id", $uid, "select");
-                $__rb_v = intval(is_array($__rb) ? ($__rb['Balance'] ?? 0) : 0);
-                if (function_exists('logWalletTx')) {
-                    logWalletTx($uid, 'refund', $price_ext, $__rb_v, 'برگشت وجه: تمدید ناموفق ' . $ext_username);
-                }
-                $__em = "⚠️ <b>تمدید پس از پرداخت ناموفق</b>\n\n🆔 کاربر: <code>{$uid}</code>\n🔑 سرویس: <code>" . htmlspecialchars(strval($ext_username), ENT_QUOTES, 'UTF-8') . "</code>\n📍 پنل: " . htmlspecialchars(strval($nameloc['Service_location'] ?? '-'), ENT_QUOTES, 'UTF-8') . "\n💰 " . number_format($price_ext) . " تومان به کیف پول برگشت داده شد (موجودی: " . number_format($__rb_v) . ")\n📝 خطا: <code>" . htmlspecialchars(mb_substr($e->getMessage(), 0, 200), ENT_QUOTES, 'UTF-8') . "</code>";
-                foreach ((array)($GLOBALS['admin_ids'] ?? []) as $__adm) {
-                    if (intval($__adm) > 0) {
-                        sendmessage($__adm, $__em, null, 'HTML');
-                    }
-                }
-                if (function_exists('sendChannelReport')) {
-                    sendChannelReport('rpt_create_error', $__em);
-                }
-            } catch (Throwable $__e2) {
-            }
-        }
-        update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-        if (in_array(strval($Payment_report['Payment_Method'] ?? ''), ['cart to cart', 'sheba'], true) && !empty($callback_query_id)) {
-            telegram('answerCallbackQuery', [
-                'callback_query_id' => $callback_query_id,
-                'text' => $textbotlang['users']['moeny']['acceptedcart'] ?? 'تأیید شد',
-                'show_alert' => true,
-                'cache_time' => 5,
-            ]);
-        }
-        // پاک کردن state کاربر
-        update("user", "Processing_value_tow", "0", "id", $uid);
-        update("user", "Processing_value", "0", "id", $uid);
-    } elseif (($steppay[0] ?? '') === 'reseller_volume') {
-        // خرید حجم پنل ریسلر بعد از تأیید رسید
-        $uid = intval($Payment_report['id_user']);
-        $plan_id = intval($steppay[1] ?? 0);
-        $admin_name = isset($steppay[2]) ? trim(strval($steppay[2])) : null;
-        if ($admin_name === '') {
-            $admin_name = null;
-        }
-        $credit_amount = function_exists('getPaymentCreditAmount') ? intval(getPaymentCreditAmount($Payment_report)) : intval($Payment_report['price']);
-        $bal_now = atomicAdjustBalance($uid, $credit_amount);
-        $Balance_id = select("user", "*", "id", $uid, "select");
-        if (function_exists('logWalletTx')) {
-            logWalletTx($uid, 'deposit', $credit_amount, $bal_now, 'واریز برای خرید حجم پنل ریسلر');
-        }
-        update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-        if (in_array(strval($Payment_report['Payment_Method'] ?? ''), ['cart to cart', 'sheba'], true) && !empty($callback_query_id)) {
-            telegram('answerCallbackQuery', [
-                'callback_query_id' => $callback_query_id,
-                'text' => $textbotlang['users']['moeny']['acceptedcart'] ?? 'تأیید شد',
-                'show_alert' => true,
-                'cache_time' => 5,
-            ]);
-        }
-        $credit_fmt = number_format($credit_amount);
-        sendmessage($uid, sprintf($textbotlang['users']['moeny']['Charged.'] ?? "✅ مبلغ %s تومان به کیف پول واریز شد.\nکد: %s", $credit_fmt, $Payment_report['id_order']), null, 'HTML');
-        $GLOBALS['payment_user_notified'] = true;
-        // سپس خرید حجم
-        if (!function_exists('resellerPurchaseVolume')) {
-            $f = __DIR__ . '/reseller_volume.php';
-            if (is_file($f)) {
-                require_once $f;
-            }
-        }
-        if (function_exists('resellerPurchaseVolume') && $plan_id > 0) {
-            $result = resellerPurchaseVolume($uid, $plan_id, $admin_name);
-            $msg = is_array($result) ? strval($result['message'] ?? '') : '❌ خطا در افزودن حجم';
-            sendmessage($uid, $msg !== '' ? $msg : ( (!empty($result['ok'])) ? '✅ حجم اضافه شد.' : '❌ افزودن حجم ناموفق بود. موجودی در کیف پول است؛ دوباره خرید را انجام دهید.'), null, 'HTML');
-            if (!empty($result['ok']) && function_exists('sendChannelReport')) {
-                $pa = $admin_name ?: (function_exists('getUserPanelAdminUsername') ? getUserPanelAdminUsername($uid) : '');
-                sendChannelReport(
-                    'rpt_reseller_volume',
-                    "📦 <b>خرید حجم پنل نمایندگی</b> (پس از پرداخت)\n\n"
-                    . "👤 کاربر: <code>{$uid}</code>\n"
-                    . "🛠 ادمین پنل: <code>" . htmlspecialchars(strval($pa), ENT_QUOTES, 'UTF-8') . "</code>\n"
-                    . $msg
-                );
-            }
-        } else {
-            sendmessage($uid, '💰 موجودی شارژ شد. لطفاً دوباره از Reseller Panel حجم بخرید.', null, 'HTML');
-        }
-        update("user", "Processing_value_tow", "0", "id", $uid);
-        update("user", "Processing_value", "0", "id", $uid);
-    } else {
-        $credit_amount = getPaymentCreditAmount($Payment_report);
-        $Balance_confrim = atomicAdjustBalance($Payment_report['id_user'], intval($credit_amount));
-        if (function_exists('logWalletTx')) {
-            logWalletTx($Payment_report['id_user'], 'deposit', intval($credit_amount), $Balance_confrim, 'شارژ کیف پول');
-        }
-        update("Payment_report", "payment_Status", "paid", "id_order", $Payment_report['id_order']);
-        $credit_fmt = number_format($credit_amount, 0);
-        $pay_fmt = number_format(intval($Payment_report['price']), 0);
-        $format_price_cart = $credit_fmt;
-        if (in_array(strval($Payment_report['Payment_Method'] ?? ''), ['cart to cart', 'sheba'], true)) {
-            telegram(
-                'answerCallbackQuery',
-                array(
-                    'callback_query_id' => $callback_query_id,
-                    'text' => $textbotlang['users']['moeny']['acceptedcart'],
-                    'show_alert' => true,
-                    'cache_time' => 5,
-                )
-            );
-        }
-        // نسخه 2.6.11: ترتیب: مبلغ، (هدیه پکیج)، موجودی فعلی، کد پیگیری، تشکر
-        $textpay = sprintf($textbotlang['users']['moeny']['Charged.'], $credit_fmt, $Payment_report['id_order']);
-        $__ins = '';
-        if ($credit_amount > intval($Payment_report['price'])) {
-            $__ins .= "\n🎁 مبلغ پرداختی: {$pay_fmt} تومان — اعتبار واریزی: {$credit_fmt} تومان";
-        }
-        $__ins .= botBalanceLine($Balance_confrim);
-        $__pos = strpos($textpay, "\n🧾");
-        $textpay = ($__pos !== false) ? (substr($textpay, 0, $__pos) . $__ins . substr($textpay, $__pos)) : ($textpay . $__ins);
-        // نسخه 2.2.4: پیام تأیید با دکمه خرید / سرویس‌های من؛ منوی به‌روز (موجودی) جدا
-        $__kb_after = function_exists('botAfterDepositKeyboard') ? botAfterDepositKeyboard() : null;
-        $__menu_bal = botMenuForBalance($Payment_report['id_user']);
-        // نسخه 2.6.11: اگر پیام «رسید ارسال شد» تازه است (مثلاً تأیید خودکار)، همان پیام به «شارژ انجام شد» تبدیل شود
-        $__rcpt_msg = function_exists('botTakeReceiptUserMsg') ? botTakeReceiptUserMsg($Payment_report['id_order']) : null;
-        $__rcpt_edited = false;
-        if ($__rcpt_msg && strval($__rcpt_msg['chat_id']) === strval($Payment_report['id_user'])) {
-            $__er = Editmessagetext($Payment_report['id_user'], intval($__rcpt_msg['message_id']), $textpay, $__kb_after ?: json_encode(['inline_keyboard' => []]));
-            $__rcpt_edited = is_array($__er) && !empty($__er['ok']);
-            if (!$__rcpt_edited) {
-                // نسخه 2.6.12: ویرایش ممکن نشد (مثلاً پیام با کیبورد اصلی فرستاده شده) → پیام قبلی حذف و پیام جدید ارسال شود
-                deletemessage($Payment_report['id_user'], intval($__rcpt_msg['message_id']));
-            }
-        }
-        if ($__rcpt_edited) {
-            if ($__menu_bal) {
-                sendmessage($Payment_report['id_user'], $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $__menu_bal, 'HTML');
-            }
-        } elseif ($__kb_after) {
-            sendmessage($Payment_report['id_user'], $textpay, $__kb_after, 'HTML');
-            if ($__menu_bal) {
-                sendmessage($Payment_report['id_user'], $textbotlang['users']['menu_main'] ?? '🏠 منوی اصلی', $__menu_bal, 'HTML');
-            }
-        } else {
-            sendmessage($Payment_report['id_user'], $textpay, $__menu_bal, 'HTML');
-        }
-        $GLOBALS['payment_user_notified'] = true;
-    }
-}
-
+require_once __DIR__.'/runtime/fulfilment.php';
 /** نسخه 2.2.4: خط «کسری» در پیام موجودی ناکافی */
 /** نسخه 2.2.6: تعداد سرویس‌هایی که در «سرویس‌های من» نمایش داده می‌شوند (برای صفحه‌بندی) */
 function botCountListedServices($user_id)
@@ -3607,15 +2814,7 @@ function describePaymentReport($Payment_report)
     ];
 }
 
-function getPaymentCreditAmount($Payment_report)
-{
-    $invoice = strval($Payment_report['invoice'] ?? '');
-    $parts = explode('|', $invoice);
-    if (($parts[0] ?? '') === 'balpkg' && isset($parts[1]) && intval($parts[1]) > 0) {
-        return intval($parts[1]);
-    }
-    return intval($Payment_report['price'] ?? 0);
-}
+
 
 
 /**
@@ -4297,7 +3496,7 @@ function buildAdminBroadcastInlineKeyboard()
         ['text' => $textbotlang['Admin']['systemsms']['sendbulkbtn'] ?? '✉️ ارسال همگانی', 'callback_data' => 'navcast_text'],
         ['text' => $textbotlang['Admin']['systemsms']['forwardbulkbtn'] ?? '📤 فوروارد همگانی', 'callback_data' => 'navcast_fwd'],
     ]];
-    if (is_file(__DIR__ . '/cron/info')) {
+    if (botBroadcastInfo()) {
         $rows[] = [['text' => '⏹ توقف ارسال در حال اجرا', 'callback_data' => 'cancel_sendmessage']];
     }
     $rows[] = [
@@ -4310,9 +3509,8 @@ function buildAdminBroadcastInlineKeyboard()
 function buildAdminBroadcastText()
 {
     $t = "📨 <b>ارسال پیام همگانی</b>\n\nمتن، عکس با کپشن یا فوروارد. بعد از پیش‌نمایش، گروه گیرنده‌ها (همه / دارای سرویس فعال / بدون خرید / انقضا تا ۷ روز) را انتخاب می‌کنید.";
-    $fi = __DIR__ . '/cron/info';
-    if (is_file($fi)) {
-        $i = json_decode(strval(@file_get_contents($fi)), true);
+    $i = botBroadcastInfo();
+    if ($i) {
         if (is_array($i)) {
             $t .= "\n\n📨 <b>در حال ارسال</b> — " . htmlspecialchars(strval($i['target_label'] ?? 'همه کاربران'), ENT_QUOTES, 'UTF-8')
                 . "\n✅ " . number_format(intval($i['sent'] ?? 0)) . " | ❌ " . number_format(intval($i['fail'] ?? 0)) . " از " . number_format(intval($i['total'] ?? 0));
@@ -6864,11 +6062,15 @@ function createDatabaseBackupFile()
         return ['ok' => false, 'message' => 'اطلاعات دیتابیس در config ناقص است.'];
     }
     $dir = sys_get_temp_dir();
-    $fname = 'backup_' . preg_replace('/[^a-zA-Z0-9_\-]/', '_', $db) . '_' . date('Ymd_His') . '.sql';
+    $fname = 'backup_' . bin2hex(random_bytes(10)) . '_' . preg_replace('/[^a-zA-Z0-9_\-]/', '_', $db) . '_' . date('Ymd_His') . '.sql';
     $path = rtrim($dir, '/') . '/' . $fname;
 
+    $tmp = @fopen($path,'xb');
+    if (!$tmp) return ['ok'=>false,'message'=>'Backup path unavailable'];
+    fclose($tmp);
+    chmod($path,0600);
     // 1) تلاش با mysqldump
-    $mysqldump = trim(strval(@shell_exec('command -v mysqldump 2>/dev/null') ?: ''));
+    $mysqldump = function_exists('shell_exec') && function_exists('exec') && PHP_OS_FAMILY !== 'Windows' ? trim(strval(@shell_exec('command -v mysqldump 2>/dev/null') ?: '')) : '';
     if ($mysqldump !== '') {
         $cmd = escapeshellcmd($mysqldump)
             . ' --single-transaction --quick --skip-lock-tables --skip-extended-insert --default-character-set=utf8mb4'
@@ -6876,12 +6078,12 @@ function createDatabaseBackupFile()
         if ($pass !== '') {
             $cmd .= ' -p' . escapeshellarg($pass);
         }
-        $cmd .= ' ' . escapeshellarg($db) . ' > ' . escapeshellarg($path) . ' 2>/tmp/mirza_mysqldump_err.txt';
+        $cmd .= ' ' . escapeshellarg($db) . ' > ' . escapeshellarg($path) . ' 2>/dev/null';
         @exec($cmd, $out, $code);
         if ($code === 0 && is_file($path) && filesize($path) > 50) {
             return ['ok' => true, 'path' => $path, 'size' => filesize($path)];
         }
-        @unlink($path);
+        clearstatcache(true,$path);
     }
 
     // 2) بک‌آپ خالص PHP از جداول همین دیتابیس
@@ -6889,6 +6091,8 @@ function createDatabaseBackupFile()
         if (!isset($pdo) || !($pdo instanceof PDO)) {
             return ['ok' => false, 'message' => 'اتصال PDO در دسترس نیست.'];
         }
+        $buffered = $pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+        $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,false);
         $fh = fopen($path, 'w');
         if (!$fh) {
             return ['ok' => false, 'message' => 'ساخت فایل موقت ناموفق بود.'];
@@ -6930,6 +6134,9 @@ function createDatabaseBackupFile()
     } catch (Throwable $e) {
         @unlink($path);
         return ['ok' => false, 'message' => 'خطا: ' . $e->getMessage()];
+    } finally {
+        if (isset($rows) && $rows instanceof PDOStatement) $rows->closeCursor();
+        if (isset($buffered)) $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,$buffered);
     }
 }
 
@@ -8060,11 +7267,10 @@ function runBotSelfUpdate($repoZipUrl = null)
         return ['ok' => false, 'message' => 'آپدیت دیگری در حال اجراست یا قفل آزاد نیست.'];
     }
 
-    $stamp = date('Ymd_His');
+    $stamp = date('Ymd_His').'_'.bin2hex(random_bytes(8));
     $tmpBase = rtrim(sys_get_temp_dir(), '/\\') . '/mirza_upd_' . getmypid() . '_' . $stamp;
     $zipPath = $tmpBase . '.zip';
     $extractDir = $tmpBase . '_ex';
-    $bakDir = $root . DIRECTORY_SEPARATOR . '.update_backups' . DIRECTORY_SEPARATOR . $stamp;
     $filesUpdated = 0;
     $copyFail = 0;
     $copyErrors = [];
@@ -8098,14 +7304,13 @@ function runBotSelfUpdate($repoZipUrl = null)
         @rmdir($p);
     };
 
-    $cleanup = function () use ($zipPath, $extractDir, $lockFp, $lockFile, $rmTree) {
+    $cleanup = function () use (&$zipPath, &$extractDir, $lockFp, $rmTree) {
         $rmTree($zipPath);
         $rmTree($extractDir);
         if (is_resource($lockFp)) {
             @flock($lockFp, LOCK_UN);
             @fclose($lockFp);
         }
-        @unlink($lockFile);
     };
 
     $safeRel = function ($rel) {
@@ -8180,11 +7385,19 @@ function runBotSelfUpdate($repoZipUrl = null)
             return ['ok' => false, 'message' => 'دانلود از گیتهاب ناموفق: ' . $lastErr];
         }
 
-        @mkdir($extractDir, 0755, true);
+        if (!mkdir($extractDir,0700,true)) throw new RuntimeException('Cannot create update staging');
         $zip = new ZipArchive();
         if ($zip->open($zipPath) !== true) {
             $cleanup();
             return ['ok' => false, 'message' => 'باز کردن zip ناموفق بود.'];
+        }
+        for ($n=0; $n<$zip->numFiles; $n++) {
+            $entry = $zip->getNameIndex($n);
+            $zip->getExternalAttributesIndex($n,$os,$attr);
+            if ($safeRel($entry) === false || $entry[0] === '/' || strpos($entry,':') !== false || (($attr >> 16) & 0170000) === 0120000) {
+                $zip->close();
+                throw new RuntimeException('Unsafe archive entry');
+            }
         }
         if (!$zip->extractTo($extractDir)) {
             $zip->close();
@@ -8215,213 +7428,18 @@ function runBotSelfUpdate($repoZipUrl = null)
             return ['ok' => false, 'message' => 'ساختار zip نامعتبر است (index/functions پیدا نشد).'];
         }
 
-        // ---- بک‌آپ فایل‌های حساس ----
-        if (!@mkdir($bakDir, 0755, true) && !is_dir($bakDir)) {
+        $plan = botReleasePlan($srcRoot,$root);
+        if (!$plan) {
             $cleanup();
-            return ['ok' => false, 'message' => 'ساخت پوشه بک‌آپ ناموفق: ' . $bakDir];
+            return ['ok'=>true,'files'=>0,'failed'=>0,'message'=>'نسخه فعلی به‌روز است.'];
         }
-        foreach (botUpdateProtectedBasenames() as $prot) {
-            $cur = $root . DIRECTORY_SEPARATOR . $prot;
-            if (is_file($cur) && !is_link($cur)) {
-                if (!@copy($cur, $bakDir . DIRECTORY_SEPARATOR . $prot)) {
-                    $cleanup();
-                    return ['ok' => false, 'message' => 'بک‌آپ ناموفق: ' . $prot];
-                }
-            }
-        }
-        foreach (glob($root . '/config.php.*') ?: [] as $cf) {
-            if (is_file($cf) && !is_link($cf)) {
-                @copy($cf, $bakDir . DIRECTORY_SEPARATOR . basename($cf));
-            }
-        }
-        if (is_file($root . '/config.php') && !is_file($bakDir . '/config.php')) {
-            $cleanup();
-            return ['ok' => false, 'message' => 'بک‌آپ config.php انجام نشد — آپدیت لغو شد.'];
-        }
-
-        // ---- کپی فایل‌ها ----
-        $srcRootLen = strlen($srcRoot);
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($srcRoot, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
-        foreach ($iterator as $item) {
-            /** @var SplFileInfo $item */
-            if ($item->isLink()) {
-                continue;
-            }
-            $full = $item->getPathname();
-            if (strpos($full, $srcRoot) !== 0) {
-                continue;
-            }
-            $rel = substr($full, $srcRootLen + 1);
-            $rel = $safeRel($rel);
-            if ($rel === false) {
-                continue;
-            }
-            $base = basename($rel);
-            $top = explode('/', $rel)[0];
-
-            if ($top === '.git' || $top === '.update_backups' || $top === '.github') {
-                continue;
-            }
-            // vendor را از گیتهاب همگام کن اگر در ریپو هست؛ اگر نه، دست نزن
-            // (اسکریپت هم vendor را کپی می‌کند مگر protected)
-
-            if (isBotUpdateProtectedFile($base)) {
-                continue;
-            }
-
-            $dest = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
-
-            if ($item->isDir()) {
-                if (!is_dir($dest)) {
-                    @mkdir($dest, 0755, true);
-                }
-                continue;
-            }
-            if (!$item->isFile()) {
-                continue;
-            }
-
-            $destDir = dirname($dest);
-            if (!is_dir($destDir)) {
-                @mkdir($destDir, 0755, true);
-            }
-            if (is_link($dest)) {
-                @unlink($dest);
-            }
-
-            // نوشتن قوی: chmod → temp+rename → copy → put_contents
-            $copied = false;
-            $data = @file_get_contents($full);
-            if ($data === false) {
-                $copyFail++;
-                if (count($copyErrors) < 12) {
-                    $copyErrors[] = $rel . ' (خواندن منبع)';
-                }
-                continue;
-            }
-            if (is_file($dest)) {
-                @chmod($dest, 0666);
-            }
-            $tmpWrite = $dest . '.upd.' . getmypid();
-            if (@file_put_contents($tmpWrite, $data) !== false) {
-                if (@rename($tmpWrite, $dest)) {
-                    $copied = true;
-                } else {
-                    // rename بین فایل‌سیستم‌ها گاهی fail — unlink+copy
-                    @unlink($dest);
-                    $copied = @rename($tmpWrite, $dest);
-                    if (!$copied) {
-                        $copied = @copy($tmpWrite, $dest);
-                        @unlink($tmpWrite);
-                    }
-                }
-            }
-            if (!$copied) {
-                @unlink($tmpWrite);
-                $copied = @copy($full, $dest);
-            }
-            if (!$copied) {
-                $copied = (@file_put_contents($dest, $data) !== false);
-            }
-            if ($copied) {
-                @chmod($dest, 0644);
-                $filesUpdated++;
-            } else {
-                $copyFail++;
-                $why = is_writable(dirname($dest)) ? (is_file($dest) && !is_writable($dest) ? 'مجوز فایل' : 'نوشتن ناموفق') : 'مجوز پوشه';
-                if (count($copyErrors) < 12) {
-                    $copyErrors[] = $rel . " ($why)";
-                }
-            }
-        }
-
-        // بازگردانی فایل‌های حساس از بک‌آپ
-        foreach (scandir($bakDir) ?: [] as $bf) {
-            if ($bf === '.' || $bf === '..') {
-                continue;
-            }
-            if (!isBotUpdateProtectedFile($bf) && strpos($bf, 'config.php.') !== 0) {
-                continue;
-            }
-            $srcB = $bakDir . DIRECTORY_SEPARATOR . $bf;
-            if (is_file($srcB) && !is_link($srcB)) {
-                @copy($srcB, $root . DIRECTORY_SEPARATOR . $bf);
-            }
-        }
-
-        if (!is_file($root . '/config.php')) {
-            $cleanup();
-            return ['ok' => false, 'message' => 'خطای بحرانی: config.php بعد از آپدیت نیست.'];
-        }
-        foreach (['index.php', 'admin.php', 'functions.php'] as $need) {
-            if (!is_file($root . DIRECTORY_SEPARATOR . $need)) {
-                $cleanup();
-                return ['ok' => false, 'message' => 'فایل ضروری کم است: ' . $need];
-            }
-        }
-
+        $bakDir = botBackupRelease($root);
+        botApplyRelease($root,$bakDir,$plan);
         $cleanup();
-
-        $critical = ['index.php', 'admin.php', 'functions.php', 'keyboard.php', 'text.php', 'marzban.php', 'panels.php', 'pasarguard.php', 'panel_api.php', 'botapi.php'];
-        $criticalFailed = [];
-        foreach ($copyErrors as $ce) {
-            $bn = explode(' ', $ce)[0];
-            $bn = basename(str_replace('\\', '/', $bn));
-            if (in_array($bn, $critical, true)) {
-                $criticalFailed[] = $bn;
-            }
-        }
-
-        if ($filesUpdated < 1) {
-            $hint = $copyFail > 0
-                ? ('هیچ فایلی کپی نشد: ' . implode(', ', $copyErrors) . '\nروی سرور اجرا کنید:\nchown -R www-data:www-data ' . $root . '\nchmod -R u+w ' . $root)
-                : 'هیچ فایلی برای کپی پیدا نشد.';
-            return ['ok' => false, 'message' => $hint, 'files' => 0, 'backup' => $bakDir];
-        }
-
-        if (count($criticalFailed) > 0) {
-            return [
-                'ok' => false,
-                'message' => 'فایل‌های حیاتی جایگزین نشدند: ' . implode(', ', array_unique($criticalFailed)) .
-                    '\nعلت معمولاً مالکیت root است. روی سرور:\n' .
-                    'chown -R www-data:www-data ' . $root . '\n' .
-                    'chmod -R u+w ' . $root . '\n' .
-                    'بعد دوباره از ربات آپدیت کنید.\nجزئیات: ' . implode(', ', $copyErrors),
-                'files' => $filesUpdated,
-                'backup' => $bakDir,
-                'failed' => $copyFail,
-            ];
-        }
-
-        $msg = 'ok';
-        if ($copyFail > 0) {
-            $msg = "بخشی از فایل‌ها کپی نشد ($copyFail): " . implode(', ', $copyErrors);
-        }
-
-        return [
-            'ok' => true,
-            'message' => $msg,
-            'files' => $filesUpdated,
-            'backup' => $bakDir,
-            'failed' => $copyFail,
-        ];
+        return ['ok'=>true,'files'=>count($plan),'failed'=>0,'backup'=>$bakDir,'message'=>'به‌روزرسانی و بررسی فایل‌ها انجام شد.'];
     } catch (Throwable $e) {
-        if (is_dir($bakDir)) {
-            foreach (scandir($bakDir) ?: [] as $bf) {
-                if ($bf === '.' || $bf === '..') {
-                    continue;
-                }
-                $srcB = $bakDir . DIRECTORY_SEPARATOR . $bf;
-                if (is_file($srcB)) {
-                    @copy($srcB, $root . DIRECTORY_SEPARATOR . $bf);
-                }
-            }
-        }
         $cleanup();
-        return ['ok' => false, 'message' => 'خطا: ' . $e->getMessage()];
+        return ['ok'=>false,'message'=>'به‌روزرسانی متوقف شد: '.botRedact($e->getMessage()),'backup'=>$bakDir ?? null];
     }
 }
 
@@ -9238,6 +8256,10 @@ function adminPanelTestConnectionText($panel)
                 $t1 = microtime(true);
                 $System_Stats = function_exists('Get_System_Stats') ? Get_System_Stats($name) : null;
                 $ms_stats = (int) round((microtime(true) - $t1) * 1000);
+                if (!$System_Stats || !empty($System_Stats['detail'])) return '❌ پاسخ API وضعیت پنل معتبر نیست.';
+                botPanelHealthMark($name,true);
+                $example = botQuery($GLOBALS['pdo'],"SELECT username FROM invoice WHERE Service_location=? AND Status='active' LIMIT 1",$name)->fetchColumn();
+                $readCheck = $example ? !empty(getuser($example,$name)['username']) : null;
                 $active = is_array($System_Stats) ? ($System_Stats['users_active'] ?? $System_Stats['active_users'] ?? '-') : '-';
                 $total = is_array($System_Stats) ? ($System_Stats['total_user'] ?? $System_Stats['total_users'] ?? '-') : '-';
                 $ver = is_array($System_Stats) ? ($System_Stats['version'] ?? '-') : '-';
@@ -9263,6 +8285,7 @@ function adminPanelTestConnectionText($panel)
                 $__uc = function_exists('botPanelUsageCounts') ? botPanelUsageCounts() : [];
                 $lines[] = "🤖 سرویس فعال ثبت‌شده در ربات: <b>" . number_format(intval($__uc[strval($name)]['svc'] ?? 0)) . "</b>";
                 $lines[] = "📂 گروه‌ها: <b>{$g_count}</b>";
+                $lines[] = 'خواندن سرویس نمونه: '.($readCheck === null ? 'بدون نمونه فعال' : ($readCheck ? '✅' : '❌'));
                 $lines[] = "⏱ " . ($__tok_cached ? "توکن از کش" : "ورود {$ms_token}ms") . " · آمار {$ms_stats}ms";
                 $lines[] = "ℹ️ عدد پنل شامل کاربرانی هم هست که بیرون از ربات ساخته شده‌اند؛ عدد ربات فقط فروش‌های ربات (بدون تست) است.";
             } elseif (is_array($Check_token) && (($Check_token['detail'] ?? '') == 'Incorrect username or password' || stripos(strval($Check_token['detail'] ?? ''), 'password') !== false)) {
@@ -9969,11 +8992,11 @@ function botPanelHealthMark($name, $ok, $err = '')
         $s = ['ok' => false, 'since' => $now, 'fails' => 0, 'alerted' => 0];
     }
     $s['fails'] = intval($s['fails'] ?? 0) + 1;
-    $s['err'] = mb_substr(strval($err), 0, 300);
+    $s['err'] = mb_substr(botRedact(strval($err)), 0, 300);
     $s['checked'] = $now;
     if ($s['fails'] >= 2 && ($now - intval($s['alerted'] ?? 0)) > 1800 && function_exists('sendChannelReport')) {
         $s['alerted'] = $now;
-        $e = strval($err);
+        $e = botRedact(strval($err));
         if (preg_match('/password|incorrect|401|unauthor/i', $e)) {
             $cause = 'ورود ناموفق (نام کاربری یا رمز پنل اشتباه است)';
         } elseif (stripos($e, 'net:') === 0 || preg_match('/timed out|resolve|connect|ssl/i', $e)) {

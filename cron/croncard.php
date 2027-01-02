@@ -1,18 +1,22 @@
 <?php
+chdir(__DIR__);
 ini_set('error_log', 'error_log');
 date_default_timezone_set('Asia/Tehran');
-require_once '../config.php';
-require_once '../botapi.php';
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../botapi.php';
 botRequireCronAccess();
-require_once '../panels.php';
-require_once '../functions.php';
-require_once '../jdf.php';
-require_once '../text.php';
-require '../vendor/autoload.php';
+require_once __DIR__ . '/../panels.php';
+require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../jdf.php';
+require_once __DIR__ . '/../text.php';
+require_once __DIR__ . '/../vendor/autoload.php';
 $ManagePanel = new ManagePanel();
 $setting = select("setting", "*");
 // نسخه 2.4.6: زمان آخرین اجرا (صفحه سلامت ربات)
-@file_put_contents(__DIR__ . '/croncard.last', strval(time()));
+botCronStart('croncard');
+botRecoverPayments();
+botRetryDelivery();
+botProcessBackups();
 // فقط اگر در دیتابیس صریحاً روشن باشد اجرا شود — در غیر این صورت خروج
 // (اگر تابع نبود یا مقدار غیر از 1 بود، هیچ رسیدی تأیید نشود)
 // نسخه 2.4.0: پاک‌سازی ردیف‌های قدیمی پیام رسید (حداکثر یک‌بار در ساعت)
@@ -81,9 +85,7 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     // قفل اتمیک تا با تأیید دستی ادمین دوبار شارژ نشود
     global $pdo;
     try {
-        $stmt_lock = $pdo->prepare("UPDATE Payment_report SET payment_Status = 'paid', dec_not_confirmed = 'Confirmed by robot' WHERE id_order = ? AND payment_Status = 'waiting'");
-        $stmt_lock->execute([$Payment_report['id_order']]);
-        if ($stmt_lock->rowCount() < 1) {
+        if (!botApprove($pdo, $Payment_report['id_order'], true)) {
             continue;
         }
     } catch (Exception $e) {

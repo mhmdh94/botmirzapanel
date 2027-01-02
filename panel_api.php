@@ -22,13 +22,7 @@ function botSafeStr($value, $fallback = '')
     return $fallback;
 }
 
-function botUserPath($type, $version, $username)
-{
-    // A numeric username on v6 must never be sent to the ID endpoint.
-    $legacy = $type === 'marzban' ||
-        (preg_match('/^(?:v|version\s*)?(\d+)\.\d+/i', trim(botSafeStr($version)), $m) && (int) $m[1] < 6);
-    return '/api/user/' . ($legacy ? '' : 'by-username/') . rawurlencode($username);
-}
+require_once __DIR__.'/runtime/panel_policy.php';
 
 function botSubscriptionUrl($base, $value)
 {

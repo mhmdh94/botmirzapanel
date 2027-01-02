@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/runtime/privacy.php';
 /**
  * لاگ خطا در فایل error_log کنار ربات + error_log سیستم
  */
@@ -52,7 +53,7 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
         }
     }
     // غنی‌سازی خودکار از گلوبال‌های ربات (اگر موجود باشند)
-    foreach (['from_id' => 'uid', 'username' => 'tg_username', 'text' => 'user_text', 'datain' => 'callback'] as $g => $alias) {
+    foreach (['from_id' => 'uid', 'username' => 'tg_username'] as $g => $alias) {
         if (!isset($safe[$alias]) && isset($GLOBALS[$g]) && $GLOBALS[$g] !== '' && $GLOBALS[$g] !== null) {
             $val = $GLOBALS[$g];
             if (is_scalar($val)) {
@@ -65,7 +66,7 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
         }
     }
     if (!isset($safe['uri']) && !empty($_SERVER['REQUEST_URI'])) {
-        $safe['uri'] = strval($_SERVER['REQUEST_URI']);
+        $safe['uri'] = parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
     }
     // محل فراخوانی
     if (!isset($safe['at'])) {
@@ -79,6 +80,8 @@ function botErrorLog($message, array $ctx = [], $level = 'ERROR', $section = '')
             break;
         }
     }
+    $safe = botRedact($safe);
+    $message = botRedact((string)$message);
     $sec_part = $section !== '' ? "[{$section}] " : '';
     $line = '[' . date('Y-m-d H:i:s') . " Asia/Tehran] [{$level}] {$sec_part}" . strval($message);
     if (!empty($safe)) {
@@ -556,6 +559,12 @@ function telegramRetry($method, $datas = [], $maxAttempts = 5)
             $desc = mb_strtolower(strval($last['description']), 'UTF-8');
         }
         // خطای دائمی: retry بی‌فایده
+        if (intval($last['error_code'] ?? 0) === 429) {
+            $wait = max(1,(int)($last['parameters']['retry_after'] ?? 5));
+            if ($wait > 5 || $attempt === $maxAttempts) return $last;
+            sleep($wait);
+            continue;
+        }
         $permanent = [
             'chat not found',
             'bot was blocked',
@@ -908,8 +917,8 @@ if (!defined('BOT_SHUTDOWN_LOG')) {
         try {
             if (function_exists('botTechAlert')) {
                 $__fl = basename(strval($e['file'] ?? '')) . ':' . intval($e['line'] ?? 0);
-                $__act = strval(($GLOBALS['datain'] ?? '') !== '' ? $GLOBALS['datain'] : ($GLOBALS['text'] ?? ''));
-                botTechAlert('fatal:' . $__fl, "🚨 <b>خطای جدی PHP</b>\nربات به این درخواست جواب نداد.\n\n📄 <code>" . htmlspecialchars($__fl, ENT_QUOTES, 'UTF-8') . "</code>\n<code>" . htmlspecialchars(mb_substr(strval($e['message']), 0, 400), ENT_QUOTES, 'UTF-8') . "</code>\n🆔 کاربر: <code>" . intval($GLOBALS['from_id'] ?? 0) . "</code>\n🔘 " . htmlspecialchars(mb_substr($__act, 0, 60), ENT_QUOTES, 'UTF-8'));
+                $__act = 'request';
+                botTechAlert('fatal:' . $__fl, "🚨 <b>خطای جدی PHP</b>\nربات به این درخواست جواب نداد.\n\n📄 <code>" . htmlspecialchars($__fl, ENT_QUOTES, 'UTF-8') . "</code>\n<code>" . htmlspecialchars(mb_substr(botRedact($e['message']), 0, 400), ENT_QUOTES, 'UTF-8') . "</code>\n🆔 کاربر: <code>" . intval($GLOBALS['from_id'] ?? 0) . "</code>\n🔘 " . htmlspecialchars(mb_substr($__act, 0, 60), ENT_QUOTES, 'UTF-8'));
             }
         } catch (Throwable $__t) {
         }

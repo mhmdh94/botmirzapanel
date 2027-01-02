@@ -2,8 +2,8 @@
 
 #----------------[  admin section  ]------------------#
 $textadmin = ["panel", "/panel", $textbotlang['Admin']['commendadminmanagment'], $textbotlang['Admin']['commendadmin'], "ادمین"]; // «ادمین» برای کیبوردهای قدیمی
-if (!in_array($from_id, $admin_ids))
-    return;
+if (!in_array((string)$from_id, array_map('strval',(array)$admin_ids), true)) return;
+if (!botAdminAccess($from_id,$datain ?? '',$user['step'] ?? 'home')) return;
 
 # ----- منوهای اینلاین بخش‌ها: کیبورد پایین عوض نشود -----
 # keyboard.php قبل از functions.php لود می‌شود؛ اینجا بعد از لود توابع دوباره می‌سازیم
@@ -1157,7 +1157,7 @@ if ($text == $textbotlang['Admin']['managepanel']['btnshowconnect']) {
             $ms_stats = (int) round((microtime(true) - $t1) * 1000);
             $active_users = is_array($System_Stats) ? ($System_Stats['users_active'] ?? $System_Stats['active_users'] ?? '-') : '-';
             $total_user = is_array($System_Stats) ? ($System_Stats['total_user'] ?? $System_Stats['total_users'] ?? '-') : '-';
-            $version = is_array($System_Stats) ? ($System_Stats['version'] ?? '-') : '-';
+            $panelVersion = is_array($System_Stats) ? ($System_Stats['version'] ?? '-') : '-';
             $mem_total = (is_array($System_Stats) && isset($System_Stats['mem_total'])) ? formatBytes($System_Stats['mem_total']) : '-';
             $mem_used = (is_array($System_Stats) && isset($System_Stats['mem_used'])) ? formatBytes($System_Stats['mem_used']) : '-';
             $bw = '-';
@@ -1201,7 +1201,7 @@ if ($text == $textbotlang['Admin']['managepanel']['btnshowconnect']) {
             $text_marzban .= "🔗 آدرس: <code>{$panel_url}</code>\n\n";
             $text_marzban .= "👥 کل کاربران: <code>{$total_user}</code>\n";
             $text_marzban .= "✅ فعال: <code>{$active_users}</code>\n";
-            $text_marzban .= "📦 نسخه: <code>{$version}</code>\n";
+            $text_marzban .= "📦 نسخه: <code>{$panelVersion}</code>\n";
             $text_marzban .= "💾 رم: {$mem_used} / {$mem_total}\n";
             $text_marzban .= "🌐 پهنای باند: {$bw}\n\n";
             $text_marzban .= "📂 گروه‌ها ({$g_count}):\n{$groups_line}\n\n";
@@ -1263,7 +1263,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['add_panel']) {
     $stauts = "activepanel";
     $on_hold = "offonhold";
     $stmt = $pdo->prepare("INSERT INTO marzban_panel (name_panel,url_panel,username_panel,password_panel,type,inboundid,sublink,configManual,MethodUsername,statusTest,status,onholdstatus) VALUES (?, ?, ?, ?, ?,?,?,?,?,?,?,?)");
-    $stmt->execute([$userdata['name'], $userdata['url_panel'], $userdata['username_panel'], $text, $userdata['type'], $inboundid, $sublink, $config, $textbotlang['users']['customidAndRandom'], $valueteststatus, $stauts, $on_hold]);
+    $stmt->execute([$userdata['name'], $userdata['url_panel'], $userdata['username_panel'], botProtectSecret($text,200), $userdata['type'], $inboundid, $sublink, $config, $textbotlang['users']['customidAndRandom'], $valueteststatus, $stauts, $on_hold]);
     sendmessage($from_id, $textbotlang['Admin']['managepanel']['addedpanel'], $keyboardadmin, 'HTML');
     // نسخه 2.3.8: صفحه شیشه‌ای پنل جدید + تست اتصال خودکار
     try {
@@ -1305,7 +1305,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['send_message'] || $datain =
         step('home', $from_id);
         return;
     }
-    if (is_file('cron/info')) {
+    if (botBroadcastInfo()) {
         step('home', $from_id);
         sendmessage($from_id, "⏳ یک ارسال همگانی هنوز در حال انجام است. صبر کنید تمام شود یا آن را لغو کنید.", $keyboardadmin, 'HTML');
         return;
@@ -1366,7 +1366,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['send_message'] || $datain =
         Editmessagetext($from_id, $message_id, ($__cm[1] === 'no' ? "❌ ارسال همگانی لغو شد." : "⚠️ این درخواست منقضی شده است. دوباره شروع کنید."), json_encode(['inline_keyboard' => []]));
         return;
     }
-    if (is_file('cron/info')) {
+    if (botBroadcastInfo()) {
         Editmessagetext($from_id, $message_id, "⏳ یک ارسال همگانی دیگر در حال انجام است.", json_encode(['inline_keyboard' => []]));
         return;
     }
@@ -1389,8 +1389,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['send_message'] || $datain =
     if (is_array($__pm) && isset($__pm['result']['message_id'])) {
         $__bc['progress_mid'] = intval($__pm['result']['message_id']);
     }
-    file_put_contents('cron/users.json', json_encode(array_values($result)));
-    file_put_contents('cron/info', json_encode($__bc, JSON_UNESCAPED_UNICODE));
+    botBroadcastBegin($__bc, $result);
     if (function_exists('sendChannelReport')) {
         $__tn = ['text' => 'متن', 'photo' => 'عکس', 'forward' => 'فوروارد'];
         sendChannelReport('rpt_broadcast', "📨 <b>شروع پیام همگانی</b>\n\n👨‍💼 ادمین: <code>{$from_id}</code>\n📝 نوع: " . ($__tn[$__bc['type'] ?? 'text'] ?? 'متن') . "\n🎯 گروه: {$__labels[$__tg]}\n👥 گیرنده‌ها: " . number_format($__bc['total']));
@@ -1398,7 +1397,8 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['send_message'] || $datain =
     Editmessagetext($from_id, $message_id, "✅ تأیید شد. گروه: <b>{$__labels[$__tg]}</b>", json_encode(['inline_keyboard' => []]));
 } elseif ($datain == "cancel_sendmessage") {
     // نسخه 2.4.2: توقف + ثبت گزارش (کرون بعد از توقف فایل‌ها را دوباره نمی‌سازد)
-    $__ci = is_file('cron/info') ? json_decode(strval(@file_get_contents('cron/info')), true) : null;
+    $__ci = botBroadcastInfo();
+    botBroadcastCancel($__ci);
     @unlink('cron/info');
     @unlink('cron/users.json');
     if (is_array($__ci)) {
@@ -2417,6 +2417,12 @@ if ($datain === 'backup_now') {
         return;
     }
     Editmessagetext($from_id, $message_id, "⏳ در حال تهیه بک‌آپ...", json_encode(['inline_keyboard' => []]));
+    $worker = __DIR__.'/cron/croncard.last';
+    if (is_file($worker) && filemtime($worker)>time()-600) {
+        botQueueAdd($pdo,'backup','backup:'.$from_id.':'.$message_id,[$from_id,$message_id]);
+        Editmessagetext($from_id,$message_id,'درخواست بکاپ در صف قرار گرفت. نتیجه با اجرای کرون ارسال می‌شود.',json_encode(['inline_keyboard'=>[]]));
+        return;
+    }
     $bres = function_exists('runDatabaseBackupAndSend')
         ? runDatabaseBackupAndSend($from_id, true)
         : (function_exists('runManualDatabaseBackupAndSend') ? runManualDatabaseBackupAndSend($from_id) : ['ok' => false, 'message' => 'تابع موجود نیست']);
@@ -2597,140 +2603,9 @@ if ($text == $textbotlang['Admin']['Usertest']['reset_all_limits']) {
 }
 
 #-------------------------#
-if (preg_match('/Confirm_pay_(\w+)/', $datain, $dataget)) {
-    $order_id = $dataget[1];
-    $Payment_report = select("Payment_report", "*", "id_order", $order_id, "select");
-    if (!$Payment_report || !is_array($Payment_report)) {
-        telegram('answerCallbackQuery', [
-            'callback_query_id' => $callback_query_id,
-            'text' => 'سفارش یافت نشد',
-            'show_alert' => true,
-            'cache_time' => 5,
-        ]);
-        return;
-    }
-    if (($Payment_report['payment_Status'] ?? '') == "paid" || ($Payment_report['payment_Status'] ?? '') == "reject") {
-        telegram(
-            'answerCallbackQuery',
-            array(
-                'callback_query_id' => $callback_query_id,
-                'text' => $textbotlang['Admin']['Payment']['reviewedpayment'],
-                'show_alert' => true,
-                'cache_time' => 5,
-            )
-        );
-        return;
-    }
-    // قفل اتمیک: فقط اگر هنوز waiting باشد paid می‌شود — جلوگیری از تأیید دوبار
-    global $pdo;
-    try {
-        $stmt_lock = $pdo->prepare("UPDATE Payment_report SET payment_Status = 'paid' WHERE id_order = ? AND payment_Status = 'waiting'");
-        $stmt_lock->execute([$order_id]);
-        if ($stmt_lock->rowCount() < 1) {
-            telegram(
-                'answerCallbackQuery',
-                array(
-                    'callback_query_id' => $callback_query_id,
-                    'text' => $textbotlang['Admin']['Payment']['reviewedpayment'],
-                    'show_alert' => true,
-                    'cache_time' => 5,
-                )
-            );
-            return;
-        }
-    } catch (Exception $e) {
-        telegram('answerCallbackQuery', [
-            'callback_query_id' => $callback_query_id,
-            'text' => 'خطا در قفل سفارش',
-            'show_alert' => true,
-        ]);
-        return;
-    }
-    $Balance_id = select("user", "*", "id", $Payment_report['id_user'], "select");
-    $GLOBALS['defer_post_payment_reports'] = true;
-    $GLOBALS['deferred_channel_reports'] = [];
-    $GLOBALS['payment_user_notified'] = false;
-    DirectPayment($order_id);
-    // فقط اگر DirectPayment پیامی نفرستاده بود
-    if (function_exists('notifyUserReceiptAccepted')) {
-        notifyUserReceiptAccepted(
-            $Payment_report['id_user'],
-            $order_id,
-            intval($Payment_report['price'] ?? 0)
-        );
-    }
-    $id_user_pay = $Payment_report['id_user'];
-    $keyboard_accept = json_encode([
-        'inline_keyboard' => [
-            [
-                ['text' => $textbotlang['users']['moeny']['paymentaccepted'], 'callback_data' => "none"],
-            ],
-            [
-                ['text' => '👤 اطلاعات کاربر', 'callback_data' => "userinfo_pay_{$id_user_pay}"],
-            ],
-        ]
-    ]);
-    // نسخه 2.6.59: رسیدی که همین ادمین تأیید کرد هم خط «در صورت صحت رسید، تأیید کنید.» را نداشته باشد
-    $__acc_cap = rtrim(preg_replace('/\n*در صورت صحت رسید،?\s*تأیید کنید\.?\s*$/u', '', strval($caption ?? '')));
-    telegram('editMessageCaption',[
-        'chat_id' => $from_id,
-        'message_id' => $message_id,
-        'caption' => $__acc_cap !== '' ? $__acc_cap : strval($caption ?? ''),
-        'reply_markup' => $keyboard_accept
-    ]);
-    // نسخه 2.3.3: نسخه همین رسید نزد ادمین‌های دیگر هم «تأیید شد» شود
-    if (function_exists('botMarkReceiptMsgs')) {
-        botMarkReceiptMsgs($order_id, '✅ تأیید شد (ادمین ' . $from_id . ')', $from_id, $message_id, intval($id_user_pay));
-    }
-    if (is_array($Balance_id)) {
-        update("user", "Processing_value", "0", "id", $Balance_id['id']);
-        update("user", "Processing_value_one", "0", "id", $Balance_id['id']);
-        update("user", "Processing_value_tow", "0", "id", $Balance_id['id']);
-    }
-    if (function_exists('sendChannelReport')) {
-        $u_pay = select("user", "*", "id", $Payment_report['id_user'], "select");
-        $bal_after = number_format(intval(str_replace(',', '', strval($u_pay['Balance'] ?? 0))));
-        $uname_tg = $u_pay['username'] ?? '-';
-        $pd = function_exists('describePaymentReport') ? describePaymentReport($Payment_report) : [
-            'method_label' => '💳 کارت‌به‌کارت',
-            'type_label' => 'افزایش موجودی',
-            'pay_fmt' => number_format(intval($Payment_report['price'])),
-            'credit_fmt' => number_format(intval($Payment_report['price'])),
-        ];
-        if (!empty($pd['is_package'])) {
-            $tpl = $textbotlang['Admin']['Report']['acceptcartresid_pkg'] ?? $textbotlang['Admin']['Report']['acceptcartresid'];
-            sendChannelReport('rpt_cart_accept', sprintf(
-                $tpl,
-                $from_id,
-                $Payment_report['id_user'],
-                $uname_tg,
-                $pd['method_label'],
-                $pd['type_label'],
-                $pd['pay_fmt'],
-                $pd['credit_fmt'],
-                $bal_after,
-                $Payment_report['id_order']
-            ));
-        } else {
-            sendChannelReport('rpt_cart_accept', sprintf(
-                $textbotlang['Admin']['Report']['acceptcartresid'],
-                $from_id,
-                $Payment_report['id_user'],
-                $uname_tg,
-                $pd['method_label'],
-                $pd['type_label'],
-                $pd['pay_fmt'],
-                $bal_after,
-                $Payment_report['id_order']
-            ));
-        }
-    }
-    // بعد از پیام تأیید رسید، گزارش خرید/تمدید ارسال شود
-    if (function_exists('flushDeferredChannelReports')) {
-        flushDeferredChannelReports();
-    } else {
-        $GLOBALS['defer_post_payment_reports'] = false;
-    }
+if (preg_match('/^Confirm_pay_(\w+)$/D', $datain)) {
+    require __DIR__.'/runtime/approve.php';
+    return;
 }
 #-------------------------#
 # نسخه 2.3.2: انتخاب دلیل آماده رد رسید
@@ -3169,19 +3044,7 @@ if (isset($datain) && ($datain === 'balc_ok' || $datain === 'balc_no')) {
         $Balance_user = select("user", "*", "id", $__uid_bal, "select");
         $__new = intval(is_array($Balance_user) ? ($Balance_user['Balance'] ?? 0) : 0);
     } else {
-        if (function_exists('atomicDeductBalance')) {
-            $__ded = atomicDeductBalance($__uid_bal, $__amt);
-            if ($__ded === false || $__ded === null) {
-                // موجودی کافی نبود — ادمین هشدار منفی شدن را دیده و تأیید کرده
-                $__new = atomicAdjustBalance($__uid_bal, -$__amt);
-            } else {
-                $__new = intval($__ded);
-            }
-        } else {
-            $Balance_user = select("user", "*", "id", $__uid_bal, "select");
-            $__new = intval($Balance_user['Balance'] ?? 0) - $__amt;
-            update("user", "Balance", $__new, "id", $__uid_bal);
-        }
+        $__new = botWallet($pdo,$__uid_bal,-$__amt,null,true);
         $__new = intval($__new);
     }
     if (function_exists('logWalletTx')) {
@@ -3858,7 +3721,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['manage_panel'] || $datain =
     sendmessage($from_id, $textbotlang['Admin']['managepanel']['getpasswordnew'], $backadmin, 'HTML');
     step('GetpaawordNew', $from_id);
 } elseif ($user['step'] == "GetpaawordNew") {
-    update("marzban_panel", "password_panel", $text, "name_panel", $user['Processing_value']);
+    update("marzban_panel", "password_panel", botProtectSecret($text,200), "name_panel", $user['Processing_value']);
     $typepanel = select("marzban_panel", "*", "name_panel", $user['Processing_value'], "select");
     if (is_array($typepanel) && function_exists('adminPanelDetailKeyboard')) {
         list($tx, $kb) = adminPanelDetailKeyboard($typepanel, ($textbotlang['Admin']['managepanel']['ChangedpasswordPanel'] ?? '✅ پسورد به‌روز شد') . (function_exists('botPanelAutoTest') ? botPanelAutoTest($typepanel) : ''));
@@ -3893,7 +3756,7 @@ if ($text == $textbotlang['Admin']['keyboardadmin']['manage_panel'] || $datain =
     step('home', $from_id);
 } elseif ($user['step'] == "GetpaawordNew") {
     sendmessage($from_id, $textbotlang['Admin']['managepanel']['ChangedpasswordPanel'], $optionMarzban, 'HTML');
-    update("marzban_panel", "password_panel", $text, "name_panel", $user['Processing_value']);
+    update("marzban_panel", "password_panel", botProtectSecret($text,200), "name_panel", $user['Processing_value']);
     step('home', $from_id);
 }
 if ($text == $textbotlang['Admin']['managepanel']['keyboardpanel']['removepanel']) {
@@ -3986,6 +3849,10 @@ if (isset($datain) && ($datain === 'massc_ok' || $datain === 'massc_no')) {
         $__up = $pdo->prepare("UPDATE user SET Balance = Balance + ? WHERE User_Status IS NULL OR User_Status != 'block'");
         $__up->execute([$__mamt]);
         $__aff = intval($__up->rowCount());
+        $batchRef = bin2hex(random_bytes(10));
+        botQuery($pdo, "INSERT INTO bot_ledger(ref,uid,before_amount,delta,after_amount,created)
+            SELECT CONCAT(?,':',id),id,Balance-?,?,Balance,? FROM user WHERE User_Status IS NULL OR User_Status != 'block'",
+            $batchRef,$__mamt,$__mamt,time());
         try {
             $__lg = $pdo->prepare("INSERT INTO wallet_log (id_user, type, amount, balance_after, detail, created_at) SELECT id, 'admin_add', ?, Balance, ?, ? FROM user WHERE User_Status IS NULL OR User_Status != 'block'");
             $__lg->execute([$__mamt, 'شارژ همگانی توسط ادمین', time()]);

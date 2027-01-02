@@ -1,5 +1,6 @@
 <?php
-require_once 'functions.php';
+require_once __DIR__.'/functions.php';
+require_once __DIR__.'/runtime/privacy.php';
 
 # timeoutهای مشترک برای جلوگیری از گیر کردن workerها
 function marzban_curl_init()
@@ -7,8 +8,8 @@ function marzban_curl_init()
     $ch = curl_init();
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);  // حداکثر ۵ ثانیه برای اتصال
     curl_setopt($ch, CURLOPT_TIMEOUT, 10);         // حداکثر ۱۰ ثانیه کل درخواست
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
     return $ch;
 }
 #-----------------------------#
@@ -104,15 +105,15 @@ function token_panel($code_panel){
     $url_get_token = $panel['url_panel'].'/api/admin/token';
     $data_token = array(
         'username' => $panel['username_panel'],
-        'password' => $panel['password_panel']
+        'password' => botReadSecret($panel['password_panel'])
     );
     $options = array(
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
         CURLOPT_CONNECTTIMEOUT_MS => 5000,
         CURLOPT_TIMEOUT_MS => 10000,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_POSTFIELDS => http_build_query($data_token),
         CURLOPT_HTTPHEADER => array(
             'Content-Type: application/x-www-form-urlencoded',
@@ -152,7 +153,7 @@ function token_panel($code_panel){
 
 #-----------------------------#
 
-function panelUserRequest($location, $username, $method, $suffix = '', $payload = null)
+function panelUserRequest($location, $username, $method, $suffix = '', $payload = null, $retry = true)
 {
     static $versions = [];
     $panel = select('marzban_panel', '*', 'name_panel', $location, 'select');
@@ -162,8 +163,14 @@ function panelUserRequest($location, $username, $method, $suffix = '', $payload 
     $type = strtolower(trim($panel['type'] ?? ''));
     $base = rtrim($panel['url_panel'], '/');
     if ($type !== 'marzban' && !isset($versions[$base])) {
-        $stats = Get_System_Stats($location);
-        $versions[$base] = $stats['version'] ?? '';
+        $key = 'version:'.sha1($base);
+        $version = botState($key,120);
+        if (!$version) {
+            $stats = Get_System_Stats($location);
+            $version = botSafeStr($stats['version'] ?? '');
+            if ($version !== '') botPutState($key,$version);
+        }
+        $versions[$base] = $version;
     }
     $url = $base . botUserPath($type, $versions[$base] ?? '', $username) . $suffix;
     $ch = marzban_curl_init();
@@ -176,6 +183,15 @@ function panelUserRequest($location, $username, $method, $suffix = '', $payload 
     $body = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    if ($code === 401 && $retry) {
+        update('marzban_panel','datelogin',null,'name_panel',$location);
+        return panelUserRequest($location,$username,$method,$suffix,$payload,false);
+    }
+    if ($code === 0 || $code >= 500 || $code === 401) {
+        botPanelHealthMark($location,false,'HTTP '.$code);
+    } elseif ($code >= 200 && $code < 300) {
+        botPanelHealthMark($location,true);
+    }
     return botUserResponse($method, $code, $body, $username);
 }
 
@@ -189,7 +205,7 @@ function ResetUserDataUsage($usernameac, $location)
     return panelUserRequest($location, $usernameac, 'POST', '/reset');
 }
 #-----------------------------#
-function adduser($username,$expire,$data_limit,$location,$is_test = false)
+function adduser($username,$expire,$data_limit,$location,$is_test = false,$retry = true)
 {
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     if (!$marzban_list_get || !is_array($marzban_list_get)) {
@@ -273,10 +289,19 @@ function adduser($username,$expire,$data_limit,$location,$is_test = false)
     $response = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    return json_encode(botUserResponse('POST', $code, $response, $username), JSON_UNESCAPED_UNICODE);
+    if ($code === 401 && $retry) {
+        update('marzban_panel','datelogin',null,'name_panel',$location);
+        return adduser($username,$expire,$data_limit,$location,$is_test,false);
+    }
+    if (!$code || $code >= 500) botPanelHealthMark($location,false,'HTTP '.$code);
+    $result = botUserResponse('POST',$code,$response,$username);
+    if (!$code || $code >= 500 || ($code >= 200 && $code < 300 && isset($result['detail']))) {
+        $result['uncertain'] = true;
+    }
+    return json_encode($result, JSON_UNESCAPED_UNICODE);
 }
 //----------------------------------
-function Get_System_Stats($location){
+function Get_System_Stats($location,$retry=true){
     $marzban_list_get = select("marzban_panel", "*", "name_panel", $location,"select");
     if (!$marzban_list_get) return [];
     $Check_token = token_panel($marzban_list_get['id']);
@@ -296,6 +321,10 @@ function Get_System_Stats($location){
     $output = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
+    if ($code === 401 && $retry) {
+        update('marzban_panel','datelogin',null,'name_panel',$location);
+        return Get_System_Stats($location,false);
+    }
     if ($code !== 200 || !is_string($output)) return [];
     $Get_System_Stats = json_decode($output, true);
     return $Get_System_Stats;
@@ -741,7 +770,7 @@ function token_reseller_standalone($panel_row)
     $url = rtrim(strval($panel_row['url_panel'] ?? ''), '/') . '/api/admin/token';
     $data_token = [
         'username' => $panel_row['username_panel'] ?? '',
-        'password' => $panel_row['password_panel'] ?? '',
+        'password' => botReadSecret($panel_row['password_panel'] ?? ''),
         'grant_type' => 'password',
     ];
     $ch = marzban_curl_init();

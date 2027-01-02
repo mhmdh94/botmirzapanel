@@ -33,6 +33,14 @@ class ManagePanel
             //create user
             $ConnectToPanel = adduser($usernameC, $expire, $data_limit, $Get_Data_Panel['name_panel'], $is_test);
             $data_Output = json_decode($ConnectToPanel, true);
+            if (!empty($data_Output['uncertain'])) {
+                // Never issue a second POST or associate an existing account with this order.
+                return ['status'=>'review','username'=>null,'msg'=>'Panel did not confirm creation'];
+            }
+            if (!empty($data_Output['username']) && (!botPanelUsageValid($data_Output)
+                || (int)$data_Output['data_limit'] !== (int)$data_limit)) {
+                return ['status'=>'review','username'=>null,'msg'=>'Panel returned unexpected limits'];
+            }
             if (!is_array($data_Output)) {
                 $Output['status'] = 'Unsuccessful';
                 $Output['msg'] = 'پاسخ خالی یا نامعتبر از پنل';
@@ -58,7 +66,7 @@ class ManagePanel
         }
         return $Output;
     }
-    function DataUser($name_panel, $username)
+    function DataUser($name_panel, $username, $fetchLinks = true)
     {
         $Output = array();
         global $connect;
@@ -100,7 +108,7 @@ class ManagePanel
                 $UsernameData['expire'] = 0;
             }
             $links = botPanelLinks($UsernameData['links'] ?? []);
-            if ((!is_array($links) || count($links) == 0) && !empty($UsernameData['subscription_url'])) {
+            if ($fetchLinks && !$links && !empty($UsernameData['subscription_url'])) {
                 $sub = $UsernameData['subscription_url'];
                 // پاسارگارد / مرزبان جدید: کانفیگ‌های تکی از /links
                 $try_urls = [

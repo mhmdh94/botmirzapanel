@@ -1,4 +1,5 @@
 <?php
+chdir(__DIR__);
 /**
  * کرون هوشمند یکپارچه
  * - هیچ کاربری را از پنل پاک نمی‌کند
@@ -9,12 +10,12 @@
  */
 ini_set('error_log', 'error_log');
 date_default_timezone_set('Asia/Tehran');
-require_once '../config.php';
-require_once '../botapi.php';
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../botapi.php';
 botRequireCronAccess();
-require_once '../panels.php';
-require_once '../functions.php';
-require_once '../text.php';
+require_once __DIR__ . '/../panels.php';
+require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../text.php';
 
 function saveSmartCronCursor($value)
 {
@@ -27,7 +28,7 @@ $ManagePanel = new ManagePanel();
 ensureSmartCronSettings();
 ensureSmartCronStateTable();
 // نسخه 2.4.3: زمان آخرین اجرا (برای نمایش در پنل)
-@file_put_contents(__DIR__ . '/smart_cron.last', strval(time()));
+botCronStart('smart_cron');
 // نسخه 2.4.6: چرخش لاگ کرون بالای 5 مگابایت
 if (is_file(__DIR__ . '/error_log') && @filesize(__DIR__ . '/error_log') > 5242880) {
     @rename(__DIR__ . '/error_log', __DIR__ . '/error_log.1');
@@ -100,17 +101,12 @@ if ($limit > 200) {
 ensurePaySetting('smart_cron_cursor_id', '');
 $cursor = strval(getPaySettingValue('smart_cron_cursor_id', ''));
 
-$cnt_stmt = $pdo->query("SELECT COUNT(*) FROM invoice WHERE username IS NOT NULL AND username != ''");
-$total = intval($cnt_stmt->fetchColumn());
-if ($total <= 0) {
-    saveSmartCronCursor('');
-    exit;
-}
+$total = smartCronFlag('smart_debug','0') ? (int)$pdo->query("SELECT COUNT(*) FROM invoice")->fetchColumn() : 0;
 
 $stmt = $pdo->prepare(
     "SELECT * FROM invoice
      WHERE username IS NOT NULL AND username != '' AND id_invoice > ?
-       AND (status IS NULL OR status NOT IN ('removebyuser','removedbyadmin','disabledn','failed','unpaid','missing_in_panel'))
+       AND (status IS NULL OR status NOT IN ('removebyuser','removedbyadmin','disabledn','failed','unpaid','missing_in_panel','provisioning'))
      ORDER BY id_invoice ASC
      LIMIT " . intval($limit)
 );
@@ -162,13 +158,14 @@ foreach ($rows as $row) {
         continue;
     }
 
-    $dataUser = $ManagePanel->DataUser($location, $username);
+    $dataUser = $ManagePanel->DataUser($location, $username, false);
 
     // --- فقط پاک‌سازی فاکتور غایب (بدون پیام اخطار حجم/زمان) ---
-    if ($do_clean && isPanelUserMissing($dataUser)) {
+    if ($do_clean && botCheckMissing($row, isPanelUserMissing($dataUser))) {
         // v2.6.161: keep sales history - mark as missing instead of deleting (hidden from user's service list)
-        $del = $pdo->prepare("UPDATE invoice SET status = 'missing_in_panel' WHERE id_invoice = ? LIMIT 1");
-        $del->execute([$row['id_invoice']]);
+        $del = $pdo->prepare("UPDATE invoice SET status='missing_in_panel' WHERE id_invoice=? AND username=? AND Service_location=? AND Status <=> ? LIMIT 1");
+        $del->execute([$row['id_invoice'],$username,$location,$row['Status'] ?? $row['status'] ?? null]);
+        if (!$del->rowCount()) continue;
         $pdo->prepare("DELETE FROM smart_cron_state WHERE username = ? AND service_location = ?")->execute([$username, $location]);
         smartCronDebugLog(
             "🗑 فاکتور غیرفعال شد (یوزر در پنل نبود - سابقه فروش حفظ شد)\n"
@@ -203,6 +200,7 @@ foreach ($rows as $row) {
         continue;
     }
     $state = getSmartCronState($username, $location);
+    $pendingLevels = [];
     $status = strval($dataUser['status'] ?? '');
     $expire = intval($dataUser['expire'] ?? 0);
     $data_limit = floatval($dataUser['data_limit'] ?? 0);
@@ -247,7 +245,7 @@ foreach ($rows as $row) {
 برای ادامه استفاده تمدید کنید.",
                 $username
             );
-            sendmessage($uid, $msg, buildServiceWarnKeyboard($username, $show_emg), 'HTML');
+            if (!telegramOk(sendmessage($uid, $msg, buildServiceWarnKeyboard($username, $show_emg), 'HTML'))) continue;
             updateSmartCronState($username, $location, 'expired_notified', 1);
             smartCronDebugLog(
                 "⛔️ اخطار اتمام سرویس ارسال شد
@@ -288,7 +286,7 @@ foreach ($rows as $row) {
             );
             $__warn_t = $msg;
             $__warn_days = max(0, $days_left);
-            updateSmartCronState($username, $location, 'warn_time_level', $idx);
+            $pendingLevels['warn_time_level'] = $idx;
             smartCronDebugLog(
                 "⏰ اخطار زمان ارسال شد
 "
@@ -316,7 +314,7 @@ foreach ($rows as $row) {
             );
             $__warn_v = $msg;
             $__warn_pct = $pct;
-            updateSmartCronState($username, $location, 'warn_vol_level', $idx);
+            $pendingLevels['warn_vol_level'] = $idx;
             smartCronDebugLog(
                 "📊 اخطار حجم ارسال شد
 "
@@ -334,7 +332,9 @@ foreach ($rows as $row) {
         $__warn_msg = $__warn_t !== '' ? $__warn_t : $__warn_v;
     }
     if ($__warn_msg !== '') {
-        sendmessage($uid, $__warn_msg, buildServiceWarnKeyboard($username, false, true), 'HTML');
+        if (telegramOk(sendmessage($uid, $__warn_msg, buildServiceWarnKeyboard($username, false, true), 'HTML'))) {
+            foreach ($pendingLevels as $key=>$level) updateSmartCronState($username,$location,$key,$level);
+        }
     }
 }
 
