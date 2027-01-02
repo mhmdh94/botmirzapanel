@@ -5,6 +5,33 @@ $textadmin = ["panel", "/panel", $textbotlang['Admin']['commendadminmanagment'],
 if (!in_array((string)$from_id, array_map('strval',(array)$admin_ids), true)) return;
 if (!botAdminAccess($from_id,$datain ?? '',$user['step'] ?? 'home')) return;
 
+if (preg_match('/^fin_(?:reconcile(?:_done_\d+)?|restore_missing)$/D', (string)$datain)) {
+    if (!isMainBotAdmin($from_id)) return;
+    if ($datain === 'fin_restore_missing') {
+        [$checked,$restored] = botRestoreMissingBatch($pdo,$ManagePanel);
+        $buttons = [[['text'=>'بررسی دستهٔ بعدی','callback_data'=>'fin_restore_missing']]];
+        $summary = "بررسی شد: {$checked}\nبازیابی شد: {$restored}";
+    } else {
+        $summary = 'سفارش‌های نیازمند بررسی';
+        if (preg_match('/^fin_reconcile_done_(\d+)$/D',$datain,$match)) {
+            $closed = botClosePaymentReview($pdo,$match[1],$from_id);
+            $summary .= $closed ? "\nبررسی ثبت شد." : "\nاین سفارش دیگر در صف بررسی نیست.";
+        }
+        $buttons = [];
+        foreach (botPaymentReviewRows($pdo) as $order) {
+            $ref = htmlspecialchars((string)$order['id_order'],ENT_QUOTES,'UTF-8');
+            $invoice = htmlspecialchars((string)($order['invoice_id'] ?? '—'),ENT_QUOTES,'UTF-8');
+            $summary .= "\n#{$order['payment_id']} | رسید {$ref} | فاکتور {$invoice} | کاربر {$order['id_user']}";
+            $buttons[] = [['text'=>'ثبت بررسی #'.$order['payment_id'],'callback_data'=>'fin_reconcile_done_'.$order['payment_id']]];
+        }
+        if (!$buttons) $summary .= "\nسفارشی در صف بررسی نیست.";
+        else $summary .= "\nپس از تطبیق حساب و پنل، بررسی را ثبت کنید. این دکمه موجودی یا سرویس را تغییر نمی‌دهد.";
+    }
+    $buttons[] = [['text'=>'بازگشت به مالی','callback_data'=>'nav_finance']];
+    sendmessage($from_id,$summary,json_encode(['inline_keyboard'=>$buttons],JSON_UNESCAPED_UNICODE),'HTML');
+    return;
+}
+
 if (($user['step'] ?? '') === 'get_category') {
     step('get_time', $from_id);
     sendmessage($from_id, $textbotlang['Admin']['Product']['GetLimit'], $backadmin, 'HTML');

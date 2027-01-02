@@ -107,6 +107,19 @@ if (botWallet($pdo,2002,0) !== 40000 || $ManagePanel->calls !== 1) throw new Exc
 if ($pdo->query("SELECT Status FROM invoice WHERE id_invoice='legacy'")->fetchColumn() !== 'active') throw new Exception('Invoice not activated');
 botRecoverPayments();
 if ($ManagePanel->calls !== 1) throw new Exception('Duplicate service');
+$pdo->exec("UPDATE invoice SET Status='missing_in_panel' WHERE id_invoice='legacy'");
+$restorer = new class {
+    public function DataUser($panel,$username,$links) {
+        return ['username'=>$username,'status'=>'active','expire'=>0,'data_limit'=>1024,'used_traffic'=>0];
+    }
+};
+if (botRestoreMissingBatch($pdo,$restorer) !== [1,1]) throw new Exception('Restore failed');
+if (botRestoreMissingBatch($pdo,$restorer) !== [0,0]) throw new Exception('Repeated restoration');
+$pdo->exec("UPDATE bot_jobs SET state='review' WHERE payment_id=(SELECT id FROM Payment_report WHERE id_order='legacy_buy')");
+$review = botPaymentReviewRows($pdo);
+if (count($review)!==1 || !botClosePaymentReview($pdo,$review[0]['payment_id'],1001)
+    || botClosePaymentReview($pdo,$review[0]['payment_id'],1001)) throw new Exception('Manual review state failed');
+if (botWallet($pdo,2002,0)!==40000) throw new Exception('Manual review changed wallet');
 $dump = createDatabaseBackupFile();
 if (empty($dump['ok'])) throw new Exception(json_encode($dump));
 try {

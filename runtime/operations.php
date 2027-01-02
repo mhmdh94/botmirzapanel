@@ -154,6 +154,39 @@ function botRecoverPayments()
     }
 }
 
+function botPaymentReviewRows(PDO $db)
+{
+    return $db->query("SELECT j.payment_id,j.invoice_id,p.id_order,p.id_user FROM bot_jobs j
+        JOIN Payment_report p ON p.id=j.payment_id WHERE j.state='review' ORDER BY j.touched LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function botClosePaymentReview(PDO $db, $id, $admin)
+{
+    return botTransaction($db, static function () use ($db,$id,$admin) {
+        if (!botQuery($db,"UPDATE bot_jobs SET state='reviewed',touched=? WHERE payment_id=? AND state='review'",time(),$id)->rowCount()) return false;
+        botQuery($db,'INSERT INTO bot_audit(uid,action_name,created) VALUES (?,?,?)',$admin,'payment_reviewed:'.$id,time());
+        return true;
+    });
+}
+
+function botRestoreMissingBatch(PDO $db, $manager)
+{
+    $cursor = (string)botState('restore-missing-cursor');
+    $rows = botQuery($db,"SELECT id_invoice,username,Service_location,Status FROM invoice
+        WHERE Status='missing_in_panel' AND id_invoice>? ORDER BY id_invoice LIMIT 5",$cursor)->fetchAll(PDO::FETCH_ASSOC);
+    $restored = 0;
+    foreach ($rows as $row) {
+        try {
+            $user = $manager->DataUser($row['Service_location'],$row['username'],false);
+            if (is_array($user) && applySmartCronInvoiceStatus($row,$user,true) !== null) ++$restored;
+        } catch (Throwable $e) {
+            error_log('Service recovery check failed: '.$e->getCode());
+        }
+    }
+    botPutState('restore-missing-cursor',count($rows) === 5 ? $rows[4]['id_invoice'] : '');
+    return [count($rows),$restored];
+}
+
 function botBroadcastInfo()
 {
     $current = json_decode((string)botState('broadcast'),true);

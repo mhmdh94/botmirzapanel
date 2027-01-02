@@ -17,3 +17,5 @@ error_log.1
 cron/error_log.1
 cron/nostyle.until
 cron/rpt_keys.ok
+cron/bot_blocked_col.ok
+cron/dsc_expire.ok

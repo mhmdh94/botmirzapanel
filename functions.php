@@ -4525,6 +4525,10 @@ function buildFinanceKeyboard()
     } else {
         $rows[] = [$__fin_rcpt_btn];
     }
+    $rows[] = [
+        ['text' => 'بررسی سفارش‌های بلاتکلیف', 'callback_data' => 'fin_reconcile'],
+        ['text' => 'بررسی سرویس‌های مخفی', 'callback_data' => 'fin_restore_missing'],
+    ];
     return json_encode(['inline_keyboard' => $rows], JSON_UNESCAPED_UNICODE);
 }
 
@@ -5320,7 +5324,7 @@ function smartCronDebugLog($message)
  * هیچ سرویسی را در پنل حذف/قطع نمی‌کند؛ فقط فیلد Status در دیتابیس ربات را به‌روز می‌کند.
  * end_of_time | end_of_volume | disabled | sendedwarn | active
  */
-function applySmartCronInvoiceStatus(array $row, array $dataUser)
+function applySmartCronInvoiceStatus(array $row, array $dataUser, $onlyRestoreMissing = false)
 {
     if (!is_array($dataUser)) {
         return null;
@@ -5376,6 +5380,13 @@ function applySmartCronInvoiceStatus(array $row, array $dataUser)
 
     $id = $row['id_invoice'] ?? null;
     $uname = strval($row['username'] ?? '');
+    if ($onlyRestoreMissing) {
+        global $pdo;
+        if (($dataUser['username'] ?? '') !== $uname || !$id || $uname === '') return null;
+        $changed = botQuery($pdo, "UPDATE invoice SET Status=? WHERE id_invoice=? AND username=? AND Service_location=? AND Status='missing_in_panel'",
+            $new, $id, $uname, $row['Service_location'])->rowCount();
+        return $changed ? $new : null;
+    }
     $ok = false;
     try {
         if (!empty($id)) {
