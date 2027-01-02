@@ -113,12 +113,11 @@ function generateUUID()
 }
 function tronratee()
 {
-    $tronrate = [];
-    $requeststron = json_decode(file_get_contents('https://api.diadata.org/v1/assetQuotation/Tron/0x0000000000000000000000000000000000000000'), true);
-    $requestsusd = json_decode(file_get_contents('https://api.wallex.ir/v1/markets'), true);
-    $tronrate['result']['USD'] = intval($requestsusd['result']['symbols']['USDTTMN']['stats']['lastPrice']);
-    $tronrate['result']['TRX'] = intval($requeststron['Price'] * $tronrate['result']['USD']);
-    return $tronrate;
+    $rates = getCryptoRatesToman();
+    return ['result' => [
+        'USD' => (int)($rates['usdt'] ?? 0),
+        'TRX' => (int)($rates['trx'] ?? 0),
+    ]];
 }
 
 /**
@@ -127,7 +126,7 @@ function tronratee()
  */
 
 /**
- * نرخ تومانی هر واحد ارز از والکس
+ * نرخ تومانی هر واحد ارز از نوبیتکس
  * @return array{usdt:?float,trx:?float,ton:?float}
  */
 
@@ -260,58 +259,43 @@ function isCurrencyCoinEnabled($coin)
  */
 function getCryptoRatesToman()
 {
-    $meta = getCurrencyCoinsMeta();
-    $out = [];
-    foreach ($meta as $coin => $_) {
-        $out[$coin] = null;
-    }
-    $raw = null;
+    static $rates = null;
+    if ($rates !== null) return $rates;
+
+    $rates = array_fill_keys(array_keys(getCurrencyCoinsMeta()), null);
+    $url = 'https://apiv2.nobitex.ir/market/stats?' . http_build_query([
+        'srcCurrency' => implode(',', array_keys($rates)),
+        'dstCurrency' => 'rls',
+    ]);
+
     if (function_exists('curl_init')) {
-        $ch = curl_init('https://api.wallex.ir/v1/markets');
+        $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_TIMEOUT => 10,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: MirzaBot'],
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
         ]);
         $raw = curl_exec($ch);
-        $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($code < 200 || $code >= 300) {
-            $raw = null;
-        }
-    }
-    if (!$raw) {
-        $raw = @file_get_contents('https://api.wallex.ir/v1/markets', false, stream_context_create([
-            'http' => ['timeout' => 10, 'header' => "Accept: application/json\r\nUser-Agent: MirzaBot\r\n"],
+        if ($status !== 200 || !is_string($raw)) return $rates;
+    } else {
+        $raw = @file_get_contents($url, false, stream_context_create([
+            'http' => ['timeout' => 10, 'header' => "Accept: application/json"],
         ]));
+        if (!is_string($raw)) return $rates;
     }
-    if (!$raw) {
-        return $out;
-    }
-    $data = json_decode($raw, true);
-    if (!is_array($data)) {
-        return $out;
-    }
-    $symbols = $data['result']['symbols'] ?? $data['symbols'] ?? null;
-    if (!is_array($symbols)) {
-        return $out;
-    }
-    foreach ($meta as $coin => $info) {
-        foreach ($info['rate_symbols'] as $sym) {
-            if (!isset($symbols[$sym]) || !is_array($symbols[$sym])) {
-                continue;
-            }
-            $st = $symbols[$sym]['stats'] ?? $symbols[$sym];
-            foreach (['lastPrice', 'bidPrice', 'askPrice'] as $fk) {
-                if (isset($st[$fk]) && is_numeric($st[$fk]) && floatval($st[$fk]) > 0) {
-                    $out[$coin] = floatval($st[$fk]);
-                    break 2;
-                }
-            }
+
+    $response = json_decode($raw, true);
+    if (($response['status'] ?? '') !== 'ok') return $rates;
+    foreach ($rates as $coin => $_) {
+        $latest = $response['stats'][$coin . '-rls']['latest'] ?? null;
+        if (is_numeric($latest) && is_finite((float)$latest) && (float)$latest > 0) {
+            $rates[$coin] = (float)$latest / 10;
         }
     }
-    return $out;
+    return $rates;
 }
 
 
