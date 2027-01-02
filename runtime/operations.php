@@ -60,7 +60,8 @@ function botBeginWebhook($update, $uid)
     });
     if (!botClaimUpdate($id)) return false;
     $callback = (string)($update['callback_query']['data'] ?? '');
-    if ($callback !== '') {
+    // Extra-volume quotes already have an atomic one-time claim.
+    if ($callback !== '' && !preg_match('/^confirmaextra_q[a-f0-9]{24}$/D',$callback)) {
         $key = 'tap:'.$uid.':'.md5(($update['callback_query']['message']['message_id'] ?? 0).'|'.$callback);
         $financial = preg_match('/^(confirmandgetservice|confirmserivce-|confirmaextra_|confirmchange_|removebyuser-|Confirm_pay_|rfamt_)/',$callback);
         if (botState($key, $financial ? 30 : 1) !== false) {

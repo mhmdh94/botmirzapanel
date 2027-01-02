@@ -2,7 +2,7 @@
 
 ini_set('error_log', 'error_log');
 // نسخه ربات — با هر تغییر یک عدد بالا می‌رود (در پیام ورود ادمین نمایش داده می‌شود)
-$version = "2.6.219";
+$version = "2.6.220";
 date_default_timezone_set('Asia/Tehran');
 require_once 'config.php';
 require_once 'botapi.php';
@@ -1403,6 +1403,142 @@ if ($user['step'] == "getusernameinfo") {
     sendmessage($from_id, $textbotlang['users']['status']['info'], $keyboardinfo, 'html');
     step('home', $from_id);
 }
+if (preg_match('/^confirmaextra_(\w+)$/D', $datain, $dataget)) {
+    if (!isExtraVolumeEnabled()) {
+        sendmessage($from_id,'خرید حجم اضافه غیرفعال است.',$keyboard,'HTML');
+        return;
+    }
+    $quote = preg_match('/^q([a-f0-9]{24})$/D',$dataget[1],$token)
+        ? botConsumeExtraQuote($pdo,$from_id,$token[1]) : null;
+    if ($quote === null) {
+        sendmessage($from_id,'این پیش‌فاکتور منقضی شده یا قبلاً استفاده شده. دوباره از صفحهٔ سرویس اقدام کنید.',$keyboard,'HTML');
+        return;
+    }
+    [$invoiceId,$volume,$price_extra] = $quote;
+    Editmessagetext($from_id, $message_id, $text_callback, json_encode(['inline_keyboard' => []]));
+    $nameloc = select("invoice", "*", "id_invoice", $invoiceId, "select");
+    if (!$nameloc || (string)$nameloc['id_user'] !== (string)$from_id) {
+        sendmessage($from_id, $textbotlang['users']['status']['error'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : null), 'html');
+        return;
+    }
+    $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
+    if ($marzban_list_get == false) {
+        sendmessage($from_id, $textbotlang['users']['status']['error'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : null), 'html');
+        return;
+    }
+
+    $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $nameloc['username'],false);
+    if (($DataUserOut['data_limit'] ?? 0) <= 0 || !in_array($DataUserOut['status'] ?? '', ['active','limited','on_hold'],true)) {
+        sendmessage($from_id,'امکان خرید حجم برای این سرویس وجود ندارد. مبلغی کم نشد.',$keyboard,'HTML');
+        return;
+    }
+    $__extra_lock = null;
+    $Balance_Low_user = null;
+    if ($price_extra > 0) {
+        $__extra_lock = function_exists('paymentAcquireLock') ? paymentAcquireLock($from_id, 'extra') : true;
+        if ($__extra_lock === null) {
+            sendmessage($from_id, $textbotlang['users']['busy_request'] ?? "⏳ درخواست قبلی در حال انجام است. چند لحظه صبر کنید.", $keyboard, 'HTML');
+            return;
+        }
+        $__bal_row = select("user", "Balance", "id", $from_id, "select");
+        $__bal_now = is_array($__bal_row) ? intval($__bal_row['Balance'] ?? 0) : intval($user['Balance'] ?? 0);
+        if ($__bal_now < $price_extra) {
+            if (function_exists('paymentReleaseLock') && is_array($__extra_lock)) {
+                paymentReleaseLock($__extra_lock);
+            }
+            if (function_exists('isDepositEnabled') && !isDepositEnabled()) {
+                sendmessage($from_id, getEditableBotText('msg_deposit_closed', $textbotlang['users']['Balance']['deposit_closed']), $keyboard, 'HTML');
+                step('home', $from_id);
+                return;
+            }
+            $Balance_prim = $price_extra - $__bal_now;
+            if ($Balance_prim < getDepositLimits()['min']) {
+                sendmessage($from_id, msgShortfallBelowMin('extra', $Balance_prim), (function_exists('botShortfallMinKeyboard') ? botShortfallMinKeyboard() : $keyboard), 'HTML');
+                step('home', $from_id);
+                return;
+            }
+            // This payment adds wallet credit. It must not reuse a previous order.
+            update("user", "Processing_value_tow", "0", "id", $from_id);
+            update("user", "Processing_value_one", "0", "id", $from_id);
+            update("user", "Processing_value", $Balance_prim, "id", $from_id);
+            if (function_exists('presentPaymentMethods')) {
+                presentPaymentMethods($from_id, $textbotlang['users']['sell']['None-credit'] . (function_exists('botShortfallLine') ? botShortfallLine($Balance_prim) : '') . "\n\n" . ($textbotlang['users']['Balance']['selectPatment'] ?? '💵 روش پرداخت را انتخاب کنید'), $message_id);
+            } else {
+                sendmessage($from_id, $textbotlang['users']['sell']['None-credit'], $step_payment, 'HTML');
+                step('get_step_payment', $from_id);
+            }
+            return;
+        }
+        $Balance_Low_user = function_exists('atomicDeductBalance')
+            ? atomicDeductBalance($from_id, $price_extra)
+            : false;
+        if ($Balance_Low_user === false) {
+            if (function_exists('paymentReleaseLock') && is_array($__extra_lock)) {
+                paymentReleaseLock($__extra_lock);
+            }
+            sendmessage($from_id, $textbotlang['users']['busy_or_balance'] ?? "⏳ امکان انجام همزمان نیست یا موجودی کافی نیست.", $keyboard, 'HTML');
+            return;
+        }
+        if (function_exists('logWalletTx')) {
+            logWalletTx($from_id, 'extra_volume', intval($price_extra), $Balance_Low_user, 'خرید حجم اضافه: ' . ($nameloc['username'] ?? ''));
+        }
+    }
+    try {
+        $data_limit = $DataUserOut['data_limit'] + ($volume * pow(1024, 3));
+        $ManagePanel->Modifyuser($nameloc['username'], $marzban_list_get['name_panel'], ['data_limit' => $data_limit]);
+    } catch (Throwable $e) {
+        if ($Balance_Low_user !== null && $Balance_Low_user !== false) {
+            atomicAddBalance($from_id, $price_extra);
+            $balance = select('user', 'Balance', 'id', $from_id, 'select');
+            logWalletTx($from_id, 'refund', $price_extra, intval($balance['Balance'] ?? 0), 'برگشت خرید حجم: ' . $nameloc['username']);
+        }
+        if (is_array($__extra_lock)) paymentReleaseLock($__extra_lock);
+        error_log('Extra volume: ' . $e->getMessage());
+        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
+        return;
+    }
+    if ($Balance_Low_user !== null) {
+        recordSale($from_id, $price_extra, 'extra_volume', $nameloc['username'], $nameloc['id_invoice'] ?? null);
+    }
+    $keyboardextrafnished = json_encode([
+        'inline_keyboard' => [
+            [
+                ['text' => $textbotlang['users']['status']['backservice'], 'callback_data' => "product_" . $nameloc['username']],
+            ]
+        ]
+    ]);
+    if (function_exists('resetSmartCronWarnings')) {
+        // فقط سطح حجم را صفر می‌کنیم؛ زمان را دست نمی‌زنیم — یا همه هشدارها
+        resetSmartCronWarnings($nameloc['username'], $nameloc['Service_location']);
+    }
+    if (function_exists('paymentReleaseLock') && isset($__extra_lock) && is_array($__extra_lock)) {
+        paymentReleaseLock($__extra_lock);
+    }
+    sendmessage($from_id, $textbotlang['users']['Extra_volume']['extraadded'], $keyboardextrafnished, 'HTML');
+    $volumes = $volume;
+    $price_extra_fmt = number_format($price_extra);
+    $bal_after = select("user", "Balance", "id", $from_id, "select");
+    $bal_after = is_array($bal_after) ? ($bal_after['Balance'] ?? $bal_after) : $bal_after;
+    $tg_user = $username ?? ($user['username'] ?? '');
+    // recordSale حجم اضافه قبلاً ثبت شده — جلوگیری از ردیف تکراری در sales_ledger
+    $text_report = sprintf(
+        $textbotlang['Admin']['Report']['Extra_volume'],
+        $from_id,
+        $nameloc['username'],
+        $volumes,
+        $price_extra_fmt,
+        $nameloc['Service_location'],
+        $tg_user,
+        number_format(intval($bal_after))
+    );
+    if (function_exists('sendChannelReport')) {
+        sendChannelReport('rpt_extra_volume', $text_report);
+    } elseif (isset($setting['Channel_Report']) && strlen($setting['Channel_Report']) > 0) {
+        sendmessage($setting['Channel_Report'], $text_report, null, 'HTML');
+    }
+    return;
+}
+
 #-----------product list header (noop) — نسخه 2.6.33: قبل از هندلر product_ تا خطای «سرویس پیدا نشد» ندهد------------#
 if (is_string($datain) && ($datain === 'prodlist_header' || $datain === 'product_header')) {
     if (!empty($callback_query_id)) {
@@ -2464,136 +2600,6 @@ if (preg_match('/subscriptionurl_(\w+)/', $datain, $dataget)) {
     $textextra = sprintf($textbotlang['users']['Extra_volume']['invoiceExtraVolume'], number_format($unitPrice), $priceextra, $text);
     sendmessage($from_id, $textextra, $keyboardsetting, 'HTML');
     step('home', $from_id);
-} elseif (preg_match('/^confirmaextra_(\w+)$/D', $datain, $dataget)) {
-    if (!isExtraVolumeEnabled()) return;
-    $quote = preg_match('/^q([a-f0-9]{24})$/D',$dataget[1],$token)
-        ? botConsumeExtraQuote($pdo,$from_id,$token[1]) : null;
-    if ($quote === null) {
-        sendmessage($from_id,'این پیش‌فاکتور منقضی شده یا قبلاً استفاده شده. دوباره از صفحهٔ سرویس اقدام کنید.',$keyboard,'HTML');
-        return;
-    }
-    [$invoiceId,$volume,$price_extra] = $quote;
-    Editmessagetext($from_id, $message_id, $text_callback, json_encode(['inline_keyboard' => []]));
-    $nameloc = select("invoice", "*", "id_invoice", $invoiceId, "select");
-    if (!$nameloc || (string)$nameloc['id_user'] !== (string)$from_id) {
-        sendmessage($from_id, $textbotlang['users']['status']['error'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : null), 'html');
-        return;
-    }
-    $marzban_list_get = select("marzban_panel", "*", "name_panel", $nameloc['Service_location'], "select");
-    if ($marzban_list_get == false) {
-        sendmessage($from_id, $textbotlang['users']['status']['error'], (function_exists('botErrorKeyboard') ? botErrorKeyboard() : null), 'html');
-        return;
-    }
-
-    $DataUserOut = $ManagePanel->DataUser($marzban_list_get['name_panel'], $nameloc['username'],false);
-    if (($DataUserOut['data_limit'] ?? 0) <= 0 || !in_array($DataUserOut['status'] ?? '', ['active','limited','on_hold'],true)) {
-        sendmessage($from_id,'امکان خرید حجم برای این سرویس وجود ندارد. مبلغی کم نشد.',$keyboard,'HTML');
-        return;
-    }
-    $__extra_lock = null;
-    $Balance_Low_user = null;
-    if ($price_extra > 0) {
-        $__extra_lock = function_exists('paymentAcquireLock') ? paymentAcquireLock($from_id, 'extra') : true;
-        if ($__extra_lock === null) {
-            sendmessage($from_id, $textbotlang['users']['busy_request'] ?? "⏳ درخواست قبلی در حال انجام است. چند لحظه صبر کنید.", $keyboard, 'HTML');
-            return;
-        }
-        $__bal_row = select("user", "Balance", "id", $from_id, "select");
-        $__bal_now = is_array($__bal_row) ? intval($__bal_row['Balance'] ?? 0) : intval($user['Balance'] ?? 0);
-        if ($__bal_now < $price_extra) {
-            if (function_exists('paymentReleaseLock') && is_array($__extra_lock)) {
-                paymentReleaseLock($__extra_lock);
-            }
-            if (function_exists('isDepositEnabled') && !isDepositEnabled()) {
-                sendmessage($from_id, getEditableBotText('msg_deposit_closed', $textbotlang['users']['Balance']['deposit_closed']), $keyboard, 'HTML');
-                step('home', $from_id);
-                return;
-            }
-            $Balance_prim = $price_extra - $__bal_now;
-            if ($Balance_prim < getDepositLimits()['min']) {
-                sendmessage($from_id, msgShortfallBelowMin('extra', $Balance_prim), (function_exists('botShortfallMinKeyboard') ? botShortfallMinKeyboard() : $keyboard), 'HTML');
-                step('home', $from_id);
-                return;
-            }
-            // This payment adds wallet credit. It must not reuse a previous order.
-            update("user", "Processing_value_tow", "0", "id", $from_id);
-            update("user", "Processing_value_one", "0", "id", $from_id);
-            update("user", "Processing_value", $Balance_prim, "id", $from_id);
-            if (function_exists('presentPaymentMethods')) {
-                presentPaymentMethods($from_id, $textbotlang['users']['sell']['None-credit'] . (function_exists('botShortfallLine') ? botShortfallLine($Balance_prim) : '') . "\n\n" . ($textbotlang['users']['Balance']['selectPatment'] ?? '💵 روش پرداخت را انتخاب کنید'), $message_id);
-            } else {
-                sendmessage($from_id, $textbotlang['users']['sell']['None-credit'], $step_payment, 'HTML');
-                step('get_step_payment', $from_id);
-            }
-            return;
-        }
-        $Balance_Low_user = function_exists('atomicDeductBalance')
-            ? atomicDeductBalance($from_id, $price_extra)
-            : false;
-        if ($Balance_Low_user === false) {
-            if (function_exists('paymentReleaseLock') && is_array($__extra_lock)) {
-                paymentReleaseLock($__extra_lock);
-            }
-            sendmessage($from_id, $textbotlang['users']['busy_or_balance'] ?? "⏳ امکان انجام همزمان نیست یا موجودی کافی نیست.", $keyboard, 'HTML');
-            return;
-        }
-        if (function_exists('logWalletTx')) {
-            logWalletTx($from_id, 'extra_volume', intval($price_extra), $Balance_Low_user, 'خرید حجم اضافه: ' . ($nameloc['username'] ?? ''));
-        }
-    }
-    try {
-        $data_limit = $DataUserOut['data_limit'] + ($volume * pow(1024, 3));
-        $ManagePanel->Modifyuser($nameloc['username'], $marzban_list_get['name_panel'], ['data_limit' => $data_limit]);
-    } catch (Throwable $e) {
-        if ($Balance_Low_user !== null && $Balance_Low_user !== false) {
-            atomicAddBalance($from_id, $price_extra);
-            $balance = select('user', 'Balance', 'id', $from_id, 'select');
-            logWalletTx($from_id, 'refund', $price_extra, intval($balance['Balance'] ?? 0), 'برگشت خرید حجم: ' . $nameloc['username']);
-        }
-        if (is_array($__extra_lock)) paymentReleaseLock($__extra_lock);
-        error_log('Extra volume: ' . $e->getMessage());
-        sendmessage($from_id, '❌ پنل انجام عملیات را تأیید نکرد. وضعیت سرویس را بررسی کنید.', null, 'HTML');
-        return;
-    }
-    if ($Balance_Low_user !== null) {
-        recordSale($from_id, $price_extra, 'extra_volume', $nameloc['username'], $nameloc['id_invoice'] ?? null);
-    }
-    $keyboardextrafnished = json_encode([
-        'inline_keyboard' => [
-            [
-                ['text' => $textbotlang['users']['status']['backservice'], 'callback_data' => "product_" . $nameloc['username']],
-            ]
-        ]
-    ]);
-    if (function_exists('resetSmartCronWarnings')) {
-        // فقط سطح حجم را صفر می‌کنیم؛ زمان را دست نمی‌زنیم — یا همه هشدارها
-        resetSmartCronWarnings($nameloc['username'], $nameloc['Service_location']);
-    }
-    if (function_exists('paymentReleaseLock') && isset($__extra_lock) && is_array($__extra_lock)) {
-        paymentReleaseLock($__extra_lock);
-    }
-    sendmessage($from_id, $textbotlang['users']['Extra_volume']['extraadded'], $keyboardextrafnished, 'HTML');
-    $volumes = $volume;
-    $price_extra_fmt = number_format($price_extra);
-    $bal_after = select("user", "Balance", "id", $from_id, "select");
-    $bal_after = is_array($bal_after) ? ($bal_after['Balance'] ?? $bal_after) : $bal_after;
-    $tg_user = $username ?? ($user['username'] ?? '');
-    // recordSale حجم اضافه قبلاً ثبت شده — جلوگیری از ردیف تکراری در sales_ledger
-    $text_report = sprintf(
-        $textbotlang['Admin']['Report']['Extra_volume'],
-        $from_id,
-        $nameloc['username'],
-        $volumes,
-        $price_extra_fmt,
-        $nameloc['Service_location'],
-        $tg_user,
-        number_format(intval($bal_after))
-    );
-    if (function_exists('sendChannelReport')) {
-        sendChannelReport('rpt_extra_volume', $text_report);
-    } elseif (isset($setting['Channel_Report']) && strlen($setting['Channel_Report']) > 0) {
-        sendmessage($setting['Channel_Report'], $text_report, null, 'HTML');
-    }
 } elseif (preg_match('/removeserviceuserco-(\w+)/', $datain, $dataget)) {
     $username = $dataget[1];
     // بازگشت وجه فقط برای وضعیت فعال یا غیرفعال
