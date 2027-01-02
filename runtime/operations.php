@@ -137,9 +137,17 @@ function botRecoverPayments()
     botQuery($pdo,"UPDATE bot_jobs SET state='review' WHERE state='processing' AND touched<?",$now-1800);
     // Recover queued deliveries and flag interrupted webhooks. Never repeat an uncertain side effect.
     botQuery($pdo,"UPDATE bot_queue SET state='review' WHERE kind='webhook' AND state='ready' AND due<?",$now-1800);
-    $ready = botQuery($pdo,"SELECT p.id_order FROM bot_jobs j JOIN Payment_report p ON p.id=j.payment_id
-        WHERE j.state='ready' AND j.touched<? ORDER BY j.touched LIMIT 5",$now-120)->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($ready as $order) DirectPayment($order);
+    $ready = botQuery($pdo,"SELECT j.payment_id,p.id_order FROM bot_jobs j LEFT JOIN Payment_report p ON p.id=j.payment_id
+        WHERE j.state='ready' AND j.touched<? ORDER BY j.touched LIMIT 5",$now-120)->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($ready as $job) {
+        try {
+            if ($job['id_order'] !== null && DirectPayment($job['id_order'])) continue;
+        } catch (Throwable $e) {
+            error_log('Payment recovery failed for job '.(int)$job['payment_id']);
+        }
+        botQuery($pdo,"UPDATE bot_jobs SET state='review',touched=? WHERE payment_id=? AND state='ready'",
+            $now,$job['payment_id']);
+    }
     botQuery($pdo,"UPDATE bot_queue SET state='review',payload='' WHERE state='processing' AND due<?",$now-1800);
     $review = (int)$pdo->query("SELECT COUNT(*) FROM bot_jobs WHERE state='review'")->fetchColumn();
     $review += (int)botQuery($pdo,"SELECT COUNT(*) FROM invoice WHERE Status='provisioning' AND time_sell<?",$now-1800)->fetchColumn();

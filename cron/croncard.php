@@ -94,7 +94,13 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $GLOBALS['defer_post_payment_reports'] = true;
     $GLOBALS['deferred_channel_reports'] = [];
     $GLOBALS['payment_user_notified'] = false;
-    DirectPayment($Payment_report['id_order']);
+    try {
+        DirectPayment($Payment_report['id_order']);
+    } catch (Throwable $e) {
+        $GLOBALS['bot_cron_failed'] = true;
+        error_log('Automatic payment fulfillment interrupted');
+        continue;
+    }
     // نسخه 2.3.3: پیام رسید نزد ادمین‌ها → «تأیید خودکار شد»
     if (function_exists('botMarkReceiptMsgs')) {
         botMarkReceiptMsgs($Payment_report['id_order'], '✅ پرداخت تأیید شده است', 0, 0, intval($Payment_report['id_user'] ?? 0), 'success', '🤖 تأیید خودکار شد');

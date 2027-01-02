@@ -2,7 +2,7 @@
 if (!isset($pdo,$from_id,$admin_ids) || !in_array((string)$from_id,array_map('strval',$admin_ids),true)) return;
 if (preg_match('/^Confirm_pay_(\w+)$/D', $datain, $dataget)) {
     $order_id = $dataget[1];
-    $Payment_report = select("Payment_report", "*", "id_order", $order_id, "select");
+    $Payment_report = botFindReceipt($pdo, $order_id);
     if (!$Payment_report || !is_array($Payment_report)) {
         telegram('answerCallbackQuery', [
             'callback_query_id' => $callback_query_id,

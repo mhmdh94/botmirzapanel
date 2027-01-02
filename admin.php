@@ -2610,9 +2610,9 @@ if (in_array($from_id, $admin_ids) && isset($datain) && preg_match('/^rjr_(\d+)$
     $text = $__rr_all[$__rr_n];
     $datain = '';
 }
-if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
+if (preg_match('/^reject_pay_(\w+)$/D', $datain, $datagetr)) {
     $id_order = $datagetr[1];
-    $Payment_report = select("Payment_report", "*", "id_order", $id_order, "select");
+    $Payment_report = botFindReceipt($pdo, $id_order);
     if (!$Payment_report || !is_array($Payment_report)) {
         telegram('answerCallbackQuery', [
             'callback_query_id' => $callback_query_id,
@@ -2621,8 +2621,6 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
         ]);
         return;
     }
-    update("user", "Processing_value", $Payment_report['id_user'], "id", $from_id);
-    update("user", "Processing_value_one", $id_order, "id", $from_id);
     if (($Payment_report['payment_Status'] ?? '') == "reject" || ($Payment_report['payment_Status'] ?? '') == "paid") {
         telegram(
             'answerCallbackQuery',
@@ -2637,9 +2635,7 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     }
     global $pdo;
     try {
-        $stmt_rj = $pdo->prepare("UPDATE Payment_report SET payment_Status = 'reject' WHERE id_order = ? AND payment_Status = 'waiting'");
-        $stmt_rj->execute([$id_order]);
-        if ($stmt_rj->rowCount() < 1) {
+        if (!botRejectReceipt($pdo, $id_order)) {
             telegram(
                 'answerCallbackQuery',
                 array(
@@ -2654,6 +2650,8 @@ if (preg_match('/reject_pay_(\w+)/', $datain, $datagetr)) {
     } catch (Exception $e) {
         return;
     }
+    update("user", "Processing_value", $Payment_report['id_user'], "id", $from_id);
+    update("user", "Processing_value_one", $id_order, "id", $from_id);
     if (!empty($message_id)) {
         update("user", "Processing_value_tow", strval($message_id), "id", $from_id);
     }

@@ -68,12 +68,29 @@ function botFindInvoice(PDO $db, $uid, $username, $invoiceId = '')
     return count($rows) === 1 ? $rows[0] : false;
 }
 
+function botFindReceipt(PDO $db, $order, $lock = false)
+{
+    $rows = botQuery($db, 'SELECT * FROM Payment_report WHERE id_order=? LIMIT 2'
+        . ($lock ? botForUpdate($db) : ''), $order)->fetchAll(PDO::FETCH_ASSOC);
+    return count($rows) === 1 ? $rows[0] : null;
+}
+
+function botRejectReceipt(PDO $db, $order)
+{
+    return botTransaction($db, static function () use ($db,$order) {
+        $receipt = botFindReceipt($db,$order,true);
+        if (!$receipt || $receipt['payment_Status'] !== 'waiting') return null;
+        $changed = botQuery($db,"UPDATE Payment_report SET payment_Status='reject' WHERE id=? AND payment_Status='waiting'",
+            $receipt['id'])->rowCount();
+        return $changed ? $receipt : null;
+    });
+}
+
 function botApprove(PDO $db, $order, $auto = false)
 {
     return botTransaction($db, static function () use ($db,$order,$auto) {
-        $rows = botQuery($db,'SELECT * FROM Payment_report WHERE id_order=? LIMIT 2'.botForUpdate($db),$order)->fetchAll(PDO::FETCH_ASSOC);
-        if (count($rows) !== 1 || $rows[0]['payment_Status'] !== 'waiting') return false;
-        $p = $rows[0];
+        $p = botFindReceipt($db,$order,true);
+        if (!$p || $p['payment_Status'] !== 'waiting') return false;
         if ($auto) {
             $flags = botQuery($db,"SELECT * FROM user WHERE id=?".botForUpdate($db),$p['id_user'])->fetch(PDO::FETCH_ASSOC);
             if (!$flags || !empty($flags['cart_auto_off'])) return false;
@@ -142,9 +159,8 @@ function botFailPurchase(PDO $db, $p, $job)
 function DirectPayment($order_id)
 {
     global $pdo;
-    $rows = botQuery($pdo,"SELECT * FROM Payment_report WHERE id_order=? LIMIT 2",$order_id)->fetchAll(PDO::FETCH_ASSOC);
-    if (count($rows)!==1 || $rows[0]['payment_Status']!=='paid') return false;
-    $p = $rows[0];
+    $p = botFindReceipt($pdo,$order_id);
+    if (!$p || $p['payment_Status']!=='paid') return false;
     if (!$p || !($job = botStartJob($pdo,$p))) return false;
     try {
         botFulfilPayment($order_id,$job);
